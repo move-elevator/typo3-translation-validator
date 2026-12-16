@@ -13,13 +13,13 @@ declare(strict_types=1);
 
 namespace MoveElevator\Typo3TranslationValidator\Command;
 
+use InvalidArgumentException;
 use MoveElevator\ComposerTranslationValidator\Result\FormatType;
 use MoveElevator\Typo3TranslationValidator\Detector\BaselineFilter;
 use MoveElevator\Typo3TranslationValidator\Exception\ExtensionNotFoundException;
 use MoveElevator\Typo3TranslationValidator\Renderer\{CliReportRenderer, GitHubReportRenderer, JsonReportRenderer, ReportRendererInterface};
 use MoveElevator\Typo3TranslationValidator\Result\OrphanReport;
-use MoveElevator\Typo3TranslationValidator\Service\{BaselinePathResolver, BaselineStore, ExtensionPathResolver, ExtensionTargetSelector, OrphanReportBuilder};
-use MoveElevator\Typo3TranslationValidator\Utility\StringUtility;
+use MoveElevator\Typo3TranslationValidator\Service\{BaselinePathResolver, BaselineStore, ExtensionPathResolver, ExtensionTargetSelector, FailOnPolicy, OrphanReportBuilder};
 use RuntimeException;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
@@ -29,7 +29,6 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 use TYPO3\CMS\Core\Context\Context;
 
 use function count;
-use function in_array;
 use function is_string;
 use function sprintf;
 
@@ -110,12 +109,12 @@ final class FindOrphansCommand extends Command
             return Command::FAILURE;
         }
 
-        $failOn = $this->parseFailOn((string) ($input->getOption('fail-on') ?? ''), $io);
+        $failOn = $this->resolveFailOn($input, $io);
         if (null === $failOn) {
             return Command::FAILURE;
         }
 
-        $includeMissing = (bool) $input->getOption('include-missing') || in_array('missing', $failOn, true);
+        $includeMissing = (bool) $input->getOption('include-missing') || $failOn->includesMissing();
         $baselineFileOverride = $this->stringOption($input, 'baseline-file');
 
         if (null !== $baselineFileOverride && count($extensions) > 1) {
@@ -157,21 +156,11 @@ final class FindOrphansCommand extends Command
     }
 
     /**
-     * @param array{0: int, 1: int, 2: int} $totals
-     * @param list<string>                  $failOn
+     * @param array{0: int, 1: int, 2: int} $totals [totalUnused, totalUncertain, totalMissing]
      */
-    private function exitCode(array $totals, array $failOn): int
+    private function exitCode(array $totals, FailOnPolicy $failOn): int
     {
-        [$totalUnused, $totalUncertain, $totalMissing] = $totals;
-        $found = ['orphan' => $totalUnused, 'orphan-uncertain' => $totalUncertain, 'missing' => $totalMissing];
-
-        foreach ($failOn as $kind) {
-            if (($found[$kind] ?? 0) > 0) {
-                return Command::FAILURE;
-            }
-        }
-
-        return Command::SUCCESS;
+        return $failOn->isTriggeredBy(...$totals) ? Command::FAILURE : Command::SUCCESS;
     }
 
     /**
@@ -321,6 +310,17 @@ final class FindOrphansCommand extends Command
         return $format;
     }
 
+    private function resolveFailOn(InputInterface $input, SymfonyStyle $io): ?FailOnPolicy
+    {
+        try {
+            return FailOnPolicy::fromString((string) ($input->getOption('fail-on') ?? ''));
+        } catch (InvalidArgumentException $exception) {
+            $io->error($exception->getMessage());
+
+            return null;
+        }
+    }
+
     private function createRenderer(
         FormatType $format,
         SymfonyStyle $io,
@@ -332,28 +332,5 @@ final class FindOrphansCommand extends Command
             FormatType::GITHUB => new GitHubReportRenderer($output, $includeMissing),
             FormatType::CLI => new CliReportRenderer($io, $includeMissing),
         };
-    }
-
-    /**
-     * Parse `--fail-on=orphan,missing` (or `any`) into a normalised list.
-     *
-     * @return list<string>|null returns null when an invalid value was provided (already reported)
-     */
-    private function parseFailOn(string $raw, SymfonyStyle $io): ?array
-    {
-        $levels = StringUtility::splitCsv($raw);
-        if (in_array('any', $levels, true)) {
-            $levels = ['orphan', 'orphan-uncertain', 'missing'];
-        }
-
-        foreach ($levels as $level) {
-            if (!in_array($level, ['orphan', 'orphan-uncertain', 'missing'], true)) {
-                $io->error(sprintf('Invalid --fail-on value "%s". Allowed: orphan, orphan-uncertain, missing, any.', $level));
-
-                return null;
-            }
-        }
-
-        return $levels;
     }
 }
