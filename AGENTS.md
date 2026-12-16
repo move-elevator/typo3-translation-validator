@@ -38,6 +38,7 @@ ddev composer cgl fix                 # auto-fix
 ddev composer cgl sca                 # PHPStan
 ddev composer cgl migration           # Rector
 ddev composer cgl analyze             # missing and unused Composer dependencies
+ddev composer lint:translations       # run both commands against this extension
 ```
 
 Run the commands against an instance:
