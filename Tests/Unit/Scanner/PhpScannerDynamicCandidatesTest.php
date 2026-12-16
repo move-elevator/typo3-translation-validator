@@ -55,7 +55,7 @@ final class DiffUtility {
 }
 PHP);
 
-        $candidates = $this->scanner->scanDynamicCandidates('my_ext', $this->extPath);
+        $candidates = $this->scanner->scanWithCandidates('my_ext', $this->extPath)->dynamicCandidates;
 
         self::assertCount(1, $candidates);
         self::assertSame('history.record.', $candidates[0]->staticPrefix);
@@ -75,7 +75,7 @@ final class Validation {
 }
 PHP);
 
-        $candidates = $this->scanner->scanDynamicCandidates('my_ext', $this->extPath);
+        $candidates = $this->scanner->scanWithCandidates('my_ext', $this->extPath)->dynamicCandidates;
 
         self::assertCount(1, $candidates);
         self::assertSame('validation.', $candidates[0]->staticPrefix);
@@ -90,7 +90,7 @@ use TYPO3\CMS\Extbase\Utility\LocalizationUtility;
 return LocalizationUtility::translate("validation.$type", 'my_ext');
 PHP);
 
-        $candidates = $this->scanner->scanDynamicCandidates('my_ext', $this->extPath);
+        $candidates = $this->scanner->scanWithCandidates('my_ext', $this->extPath)->dynamicCandidates;
 
         self::assertSame('validation.', $candidates[0]->staticPrefix ?? null);
     }
@@ -104,7 +104,7 @@ PHP);
 return $this->getLabel('prefix.' . $x);
 PHP);
 
-        $candidates = $this->scanner->scanDynamicCandidates('my_ext', $this->extPath);
+        $candidates = $this->scanner->scanWithCandidates('my_ext', $this->extPath)->dynamicCandidates;
 
         self::assertSame('prefix.', $candidates[0]->staticPrefix ?? null);
     }
@@ -117,7 +117,7 @@ use TYPO3\CMS\Extbase\Utility\LocalizationUtility;
 return LocalizationUtility::translate('validation.' . 'required', 'my_ext');
 PHP);
 
-        self::assertSame([], $this->scanner->scanDynamicCandidates('my_ext', $this->extPath));
+        self::assertSame([], $this->scanner->scanWithCandidates('my_ext', $this->extPath)->dynamicCandidates);
     }
 
     public function testReturnsEmptyListWhenNothingIsDynamic(): void
@@ -127,7 +127,7 @@ PHP);
 return ['x' => 'LLL:EXT:my_ext/Resources/Private/Language/locallang.xlf:real_key'];
 PHP);
 
-        self::assertSame([], $this->scanner->scanDynamicCandidates('my_ext', $this->extPath));
+        self::assertSame([], $this->scanner->scanWithCandidates('my_ext', $this->extPath)->dynamicCandidates);
     }
 
     private function writePhpFile(string $relativePath, string $content): void

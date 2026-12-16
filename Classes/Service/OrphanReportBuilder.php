@@ -91,7 +91,8 @@ final readonly class OrphanReportBuilder
         $startNs = hrtime(true);
 
         $definedKeys = $this->definedKeyCollector->collect($extensionKey, $extensionPath);
-        $occurrences = $this->scanner->scan($extensionKey, $extensionPath);
+        $findings = $this->scanner->scanWithCandidates($extensionKey, $extensionPath);
+        $occurrences = $findings->occurrences;
         $referencedKeys = array_values(array_unique(array_map(static fn (ReferenceOccurrence $occurrence): string => $occurrence->key, $occurrences)));
         $suppressions = $this->configLoader->loadSuppressions($extensionPath);
 
@@ -117,7 +118,7 @@ final readonly class OrphanReportBuilder
                 referenceSourceFileCount: $this->countDistinctSourceFiles($occurrences),
             ),
             pathPrefix: self::workspaceRelativePrefix($extensionPath),
-            dynamicCandidates: $this->scanner->scanDynamicCandidates($extensionKey, $extensionPath),
+            dynamicCandidates: $findings->dynamicCandidates,
         );
     }
 

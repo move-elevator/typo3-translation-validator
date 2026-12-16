@@ -13,8 +13,8 @@ declare(strict_types=1);
 
 namespace MoveElevator\Typo3TranslationValidator\Tests\Unit\Scanner;
 
-use MoveElevator\Typo3TranslationValidator\Result\DynamicReferenceCandidate;
-use MoveElevator\Typo3TranslationValidator\Scanner\{CompositeScanner, DynamicCandidateProviderInterface, ScannerInterface};
+use MoveElevator\Typo3TranslationValidator\Result\{DynamicReferenceCandidate, ReferenceOccurrence, ScanFindings};
+use MoveElevator\Typo3TranslationValidator\Scanner\{CompositeScanner, DynamicCandidateProviderInterface, ScanFindingsProviderInterface, ScannerInterface};
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -29,7 +29,7 @@ final class CompositeScannerDynamicCandidatesTest extends TestCase
     {
         $composite = new CompositeScanner([]);
 
-        self::assertSame([], $composite->scanDynamicCandidates('my_ext', '/tmp/my_ext'));
+        self::assertSame([], $composite->scanWithCandidates('my_ext', '/tmp/my_ext')->dynamicCandidates);
     }
 
     public function testIgnoresScannersNotImplementingTheProviderInterface(): void
@@ -39,7 +39,7 @@ final class CompositeScannerDynamicCandidatesTest extends TestCase
 
         $composite = new CompositeScanner([$plain]);
 
-        self::assertSame([], $composite->scanDynamicCandidates('my_ext', '/tmp/my_ext'));
+        self::assertSame([], $composite->scanWithCandidates('my_ext', '/tmp/my_ext')->dynamicCandidates);
     }
 
     public function testMergesDynamicCandidatesFromProvidingScanners(): void
@@ -54,8 +54,23 @@ final class CompositeScannerDynamicCandidatesTest extends TestCase
 
         self::assertSame(
             [$candidateA, $candidateB],
-            $composite->scanDynamicCandidates('my_ext', '/tmp/my_ext'),
+            $composite->scanWithCandidates('my_ext', '/tmp/my_ext')->dynamicCandidates,
         );
+    }
+
+    public function testTakesReferencesAndCandidatesFromAFindingsProviderInOnePass(): void
+    {
+        $occurrence = new ReferenceOccurrence('LLL:EXT:my_ext/.../locallang.xlf:a', 'a.php', 4);
+        $candidate = new DynamicReferenceCandidate('history.record.', 'a.php', 9);
+
+        $provider = $this->createMock(FindingsProviderFixture::class);
+        $provider->expects(self::never())->method('scan');
+        $provider->expects(self::once())->method('scanWithCandidates')->with('my_ext', '/tmp/my_ext')->willReturn(new ScanFindings([$occurrence], [$candidate]));
+
+        $findings = (new CompositeScanner([$provider]))->scanWithCandidates('my_ext', '/tmp/my_ext');
+
+        self::assertSame([$occurrence], $findings->occurrences);
+        self::assertSame([$candidate], $findings->dynamicCandidates);
     }
 
     /**
@@ -78,3 +93,11 @@ final class CompositeScannerDynamicCandidatesTest extends TestCase
  * @license GPL-2.0-or-later
  */
 interface CombinedScannerFixture extends ScannerInterface, DynamicCandidateProviderInterface {}
+
+/**
+ * FindingsProviderFixture.
+ *
+ * @author Konrad Michalik <hej@konradmichalik.dev>
+ * @license GPL-2.0-or-later
+ */
+interface FindingsProviderFixture extends ScannerInterface, ScanFindingsProviderInterface {}
