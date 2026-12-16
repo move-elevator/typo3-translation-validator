@@ -10,8 +10,11 @@ Per-extension configuration
 ===========================
 
 Place a ``Configuration/TranslationValidator.yaml`` file inside the extension
-you want to scan. Settings declared there override the global defaults for
-that extension only. The file is **optional** — without it the defaults apply.
+you want to scan. Settings declared there override the built-in defaults
+for that extension only. The file is **optional** — without it the defaults
+apply. A file larger than 64 KB or one that is not valid YAML is ignored as a
+whole, and the defaults apply as if it did not exist. Entries of a list
+setting that are not non-empty strings are dropped.
 
 Top-level keys group settings by the command they affect:
 
@@ -237,7 +240,7 @@ live under the top-level ``orphans:`` key.
 Filter mechanisms at a glance
 =============================
 
-Three settings filter findings out of the report. They target different axes
+Four settings filter findings out of the report. They target different axes
 and apply to different commands — picking the right one matters:
 
 ..  list-table::
@@ -258,7 +261,8 @@ and apply to different commands — picking the right one matters:
       - Report filter — keys still count for orphan detection
     * - :confval:`orphans.baseline`
       - ``translations:orphans`` (``--baseline`` only)
-      - Previously **accepted findings** (snapshot)
+      - Previously **accepted findings** (snapshot). The setting only names the
+        baseline file, the filtering is switched on by ``--baseline``
       - Report filter — only findings added after the snapshot remain
     * - :confval:`validate.exclude`
       - ``translations:validate``

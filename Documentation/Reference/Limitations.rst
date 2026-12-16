@@ -71,14 +71,35 @@ below lists known gaps and the recommended workaround.
         runtime operand (``'LLL:EXT:…:title' . PHP_EOL``) is read the same way,
         so it is no longer checked as a reference.
 
-        When such a dynamic construction (PHP/YAML concatenation or a Fluid
-        ``{variable}``-interpolated key) shares its static prefix with a
-        reported orphan, the orphan report annotates it with the construction
+        When such a dynamic construction (PHP, TCA or YAML concatenation, a
+        ``translate()`` or helper call, or a Fluid ``{variable}``-interpolated
+        key) shares its static prefix with a reported orphan, the orphan report annotates it with the construction
         site and a ready-to-use suppression pattern — no need to grep the
         source manually. This is a best-effort hint, not a suppression: the
         orphan is still reported, but as *possibly unused* (see below). It is
         not available for JavaScript
         (``TYPO3.lang['prefix.' + var]``), which is not detected at all yet.
+    * - Class constants and properties are read from their declaration only
+      - The values behind ``self::LLPATH``, ``Foo::TABLE`` or
+        ``self::$LLL`` come from an index of the extension's ``Classes/`` and
+        ``Configuration/`` PHP files, built from the token stream. A value
+        counts only when it is one whole quoted string literal, so
+        ``const A = 'a' . 'b';``, a heredoc or nowdoc value, a parenthesised
+        literal (``const A = ('a');``) and a literal ended by a closing tag
+        (``?>``) are not resolved. A property default can be overwritten by a
+        subclass or constructor, the index only knows the declaration. The
+        index is keyed by the short class name, so when two classes of that
+        name exist the last one read wins. A syntax error does not stop the
+        index, the whole file is read as tokens, but badly unbalanced braces can
+        hide the members after them. The affected keys show up
+        as dynamic or unresolved, silence them with
+        ``orphans.suppressions`` or move the value into a plain string constant.
+    * - PHP files that do not parse are skipped
+      - A PHP file with a syntax error yields no references. PhpScanner logs
+        it as a notice, and so does ConfigurationScanner when
+        ``translationHelperMethods`` is configured. TcaScanner and
+        ConfigurationScanner without helper methods skip it silently.
+        Fix the file or run the scan on a branch that parses.
     * - Keys that only appear as a plain string literal
       - A key can travel as a literal before it reaches a translation call
         (``$messageKey = 'event.message.ok'``, a ``'label' => 'tx_mask.max'``

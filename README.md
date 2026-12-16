@@ -7,7 +7,6 @@
 [![Latest Stable Version](https://typo3-badges.dev/badge/typo3_translation_validator/version/shields.svg)](https://extensions.typo3.org/extension/typo3_translation_validator)
 [![Supported TYPO3 versions](https://typo3-badges.dev/badge/typo3_translation_validator/typo3/shields.svg)](https://extensions.typo3.org/extension/typo3_translation_validator)
 [![Supported PHP Versions](https://img.shields.io/packagist/dependency-v/move-elevator/typo3-translation-validator/php?logo=php)](https://packagist.org/packages/move-elevator/typo3-translation-validator)
-[![Coverage](https://coveralls.io/repos/github/move-elevator/typo3-translation-validator/badge.svg?branch=main)](https://coveralls.io/github/move-elevator/typo3-translation-validator)
 [![CGL](https://img.shields.io/github/actions/workflow/status/move-elevator/typo3-translation-validator/cgl.yml?label=cgl&logo=github)](https://github.com/move-elevator/typo3-translation-validator/actions/workflows/cgl.yml)
 [![Tests](https://img.shields.io/github/actions/workflow/status/move-elevator/typo3-translation-validator/tests.yml?label=tests&logo=github)](https://github.com/move-elevator/typo3-translation-validator/actions/workflows/tests.yml)
 [![License](https://poser.pugx.org/move-elevator/typo3-translation-validator/license)](LICENSE.md)

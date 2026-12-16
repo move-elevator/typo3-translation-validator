@@ -56,7 +56,7 @@ validate all your extensions at once, and integrate cleanly with ``vendor/bin/ty
 
     ..  card::  Installation
 
-        Install the extension via Composer and learn which TYPO3 and PHP versions are supported.
+        Install the extension via Composer or from the TER and learn which TYPO3 and PHP versions are supported.
 
         ..  card-footer::   :ref:`Get started <installation>`
             :button-style: btn btn-secondary stretched-link
