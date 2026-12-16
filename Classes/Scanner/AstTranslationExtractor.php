@@ -39,29 +39,9 @@ final readonly class AstTranslationExtractor
     }
 
     /**
-     * @param list<string> $helperMethods method names recognised as translation helpers
-     *
-     * @return list<ReferenceOccurrence>
-     */
-    public function extract(string $content, string $filePath, string $extensionKey, string $relativePath, array $helperMethods): array
-    {
-        $ast = $this->parse($content, $filePath);
-        if (null === $ast) {
-            return [];
-        }
-
-        $visitor = new PhpTranslationVisitor($this->normalizer, $extensionKey, $relativePath, $helperMethods);
-        $traverser = new NodeTraverser();
-        $traverser->addVisitor($visitor);
-        $traverser->traverse($ast);
-
-        return $visitor->getOccurrences();
-    }
-
-    /**
-     * Like {@see extract()} but additionally collects the loose ``LLL:EXT:``
-     * literals and concatenations that {@see LllConcatVisitor} resolves, and the
-     * key prefixes that a runtime value completes.
+     * Collects the translation helper calls, the loose ``LLL:EXT:`` literals and
+     * concatenations that {@see LllConcatVisitor} resolves, and the key prefixes
+     * that a runtime value completes.
      *
      * Parsing dominates the scan (php-parser accounts for ~90% of it), so both
      * visitors run against a single AST and give references and dynamic

@@ -14,7 +14,7 @@ declare(strict_types=1);
 namespace MoveElevator\Typo3TranslationValidator\Scanner;
 
 use MoveElevator\Typo3TranslationValidator\Resolver\DomainResolver;
-use MoveElevator\Typo3TranslationValidator\Result\{DynamicReferenceCandidate, ReferenceOccurrence};
+use MoveElevator\Typo3TranslationValidator\Result\{DynamicReferenceCandidate, ReferenceOccurrence, ScanFindings};
 use MoveElevator\Typo3TranslationValidator\Service\ExtensionConfigLoader;
 use MoveElevator\Typo3TranslationValidator\Utility\{SourceFile, SourceFinder, StringUtility};
 
@@ -24,7 +24,7 @@ use MoveElevator\Typo3TranslationValidator\Utility\{SourceFile, SourceFinder, St
  * @author Konrad Michalik <hej@konradmichalik.dev>
  * @license GPL-2.0-or-later
  */
-final class ConfigurationScanner extends AbstractScanner implements DynamicCandidateProviderInterface
+final class ConfigurationScanner extends AbstractScanner implements ScanFindingsProviderInterface
 {
     private const CONFIGURATION_DIR = 'Configuration';
     private const EXCLUDED_DIRS = ['TCA'];
@@ -46,95 +46,82 @@ final class ConfigurationScanner extends AbstractScanner implements DynamicCandi
 
     public function scan(string $extensionKey, string $extensionPath): array
     {
+        return $this->scanWithCandidates($extensionKey, $extensionPath)->occurrences;
+    }
+
+    public function scanWithCandidates(string $extensionKey, string $extensionPath): ScanFindings
+    {
         $extensionRoot = $this->normalizeExtensionRoot($extensionPath);
         $helperMethods = $this->configLoader->loadTranslationHelperMethods($extensionPath);
         $constants = $this->constantIndexFactory->forExtension($extensionPath);
 
         $occurrences = [];
-        foreach ($this->collectFiles($extensionRoot) as $absolutePath) {
-            foreach ($this->scanFile($absolutePath, $extensionRoot, $extensionKey, $helperMethods, $constants) as $occurrence) {
-                $occurrences[] = $occurrence;
-            }
-        }
-
-        return $occurrences;
-    }
-
-    public function scanDynamicCandidates(string $extensionKey, string $extensionPath): array
-    {
-        $extensionRoot = $this->normalizeExtensionRoot($extensionPath);
-        $constants = $this->constantIndexFactory->forExtension($extensionPath);
-
         $candidates = [];
         foreach ($this->collectFiles($extensionRoot) as $absolutePath) {
-            foreach ($this->scanFileForDynamicCandidates($absolutePath, $extensionRoot, $extensionKey, $constants) as $candidate) {
-                $candidates[] = $candidate;
-            }
+            $findings = $this->scanFile($absolutePath, $extensionRoot, $extensionKey, $helperMethods, $constants);
+            array_push($occurrences, ...$findings->occurrences);
+            array_push($candidates, ...$findings->dynamicCandidates);
         }
 
-        return $candidates;
-    }
-
-    /**
-     * @return iterable<DynamicReferenceCandidate>
-     */
-    private function scanFileForDynamicCandidates(string $absolutePath, string $extensionRoot, string $extensionKey, ClassConstantIndex $constants): iterable
-    {
-        $content = SourceFile::read($absolutePath);
-        if (null === $content) {
-            return;
-        }
-
-        $relativePath = $this->relativePath($extensionRoot, $absolutePath);
-
-        if (str_ends_with($absolutePath, '.yaml') || str_ends_with($absolutePath, '.yml')) {
-            foreach (LllStringExtractor::extractDynamicPrefixesFromYaml($content) as [$prefix, $line]) {
-                yield new DynamicReferenceCandidate($prefix, $relativePath, $line);
-            }
-
-            return;
-        }
-
-        foreach (LllStringExtractor::extractDynamicPrefixesFromPhpResolvingConcats($content, $extensionKey, $constants) as [$prefix, $line]) {
-            yield new DynamicReferenceCandidate($prefix, $relativePath, $line);
-        }
+        return new ScanFindings($occurrences, $candidates);
     }
 
     /**
      * @param list<string> $helperMethods
-     *
-     * @return iterable<ReferenceOccurrence>
      */
-    private function scanFile(string $absolutePath, string $extensionRoot, string $extensionKey, array $helperMethods, ClassConstantIndex $constants): iterable
+    private function scanFile(string $absolutePath, string $extensionRoot, string $extensionKey, array $helperMethods, ClassConstantIndex $constants): ScanFindings
     {
         $content = SourceFile::read($absolutePath);
         if (null === $content) {
-            return;
+            return new ScanFindings([], []);
         }
 
         $relativePath = $this->relativePath($extensionRoot, $absolutePath);
 
         if (str_ends_with($absolutePath, '.yaml') || str_ends_with($absolutePath, '.yml')) {
-            foreach (LllStringExtractor::extractFromYaml($content) as [$key, $line]) {
-                yield new ReferenceOccurrence($key, $relativePath, $line);
-            }
-
-            return;
+            return $this->scanYaml($content, $relativePath);
         }
 
-        // PHP path: LLL literals via tokenizer (covers array configs like
-        // Backend/Modules.php) including `'LLL:EXT:' . Configuration::EXT_KEY . '/…:key'`
-        // concatenations common in DI config (Configuration/Services.php), plus
-        // AST-based detection for translation helpers like `TranslateUtility::getLll('key')`.
-        foreach (LllStringExtractor::extractFromPhpResolvingConcats($content, $extensionKey, $constants) as [$key, $line]) {
-            yield new ReferenceOccurrence($key, $relativePath, $line);
+        return $this->scanPhp($content, $absolutePath, $relativePath, $extensionRoot, $extensionKey, $helperMethods, $constants);
+    }
+
+    private function scanYaml(string $content, string $relativePath): ScanFindings
+    {
+        $occurrences = [];
+        foreach (LllStringExtractor::extractFromYaml($content) as [$key, $line]) {
+            $occurrences[] = new ReferenceOccurrence($key, $relativePath, $line);
         }
-        if ([] !== $helperMethods) {
-            yield from $this->astExtractor->extract($content, $absolutePath, $extensionKey, $relativePath, $helperMethods);
+        $candidates = [];
+        foreach (LllStringExtractor::extractDynamicPrefixesFromYaml($content) as [$prefix, $line]) {
+            $candidates[] = new DynamicReferenceCandidate($prefix, $relativePath, $line);
         }
-        if (self::BACKEND_MODULES_FILE === $relativePath) {
-            yield from $this->moduleLabelKeys($content, $extensionKey, $extensionRoot, $relativePath);
+
+        return new ScanFindings($occurrences, $candidates);
+    }
+
+    /**
+     * LLL literals via AST (covers array configs like Backend/Modules.php)
+     * including `'LLL:EXT:' . Configuration::EXT_KEY . '/…:key'` concatenations
+     * common in DI config (Configuration/Services.php). With translation helpers
+     * like `TranslateUtility::getLll('key')` configured, the same parse also feeds
+     * their detection.
+     *
+     * @param list<string> $helperMethods
+     */
+    private function scanPhp(string $content, string $absolutePath, string $relativePath, string $extensionRoot, string $extensionKey, array $helperMethods, ClassConstantIndex $constants): ScanFindings
+    {
+        $findings = [] === $helperMethods
+            ? LllStringExtractor::extractFromPhp($content, $relativePath, $extensionKey, $constants)
+            : $this->astExtractor->extractWithDynamicPrefixes($content, $absolutePath, $extensionKey, $relativePath, $helperMethods, $constants);
+
+        if (self::BACKEND_MODULES_FILE !== $relativePath) {
+            return $findings;
         }
+
+        return new ScanFindings(
+            array_merge($findings->occurrences, $this->moduleLabelKeys($content, $extensionKey, $extensionRoot, $relativePath)),
+            $findings->dynamicCandidates,
+        );
     }
 
     /**
@@ -143,15 +130,18 @@ final class ConfigurationScanner extends AbstractScanner implements DynamicCandi
      * flagged like a fallback: a module needs only some of them, so an undefined
      * one is no missing reference.
      *
-     * @return iterable<ReferenceOccurrence>
+     * @return list<ReferenceOccurrence>
      */
-    private function moduleLabelKeys(string $content, string $extensionKey, string $extensionRoot, string $relativePath): iterable
+    private function moduleLabelKeys(string $content, string $extensionKey, string $extensionRoot, string $relativePath): array
     {
         preg_match_all(self::MODULE_LABELS_PATTERN, $content, $matches, \PREG_OFFSET_CAPTURE);
 
+        $keys = [];
         foreach ($matches[2] as [$value, $offset]) {
-            yield from $this->keysOfLabels($value, StringUtility::lineFromByteOffset($content, $offset), $extensionKey, $extensionRoot, $relativePath);
+            array_push($keys, ...$this->keysOfLabels($value, StringUtility::lineFromByteOffset($content, $offset), $extensionKey, $extensionRoot, $relativePath));
         }
+
+        return $keys;
     }
 
     /**

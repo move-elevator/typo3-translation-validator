@@ -46,7 +46,7 @@ final class Demo {
 }
 PHP;
 
-        $occurrences = $this->extractor->extract($php, 'demo.php', 'my_ext', 'Classes/Demo.php', []);
+        $occurrences = $this->extractor->extractWithDynamicPrefixes($php, 'demo.php', 'my_ext', 'Classes/Demo.php', [])->occurrences;
 
         self::assertCount(1, $occurrences);
         self::assertSame('LLL:EXT:my_ext/Resources/Private/Language/locallang.xlf:greeting', $occurrences[0]->key);
@@ -65,7 +65,7 @@ final class Demo {
 }
 PHP;
 
-        $occurrences = $this->extractor->extract($php, 'demo.php', 'my_ext', 'Classes/Demo.php', ['translate']);
+        $occurrences = $this->extractor->extractWithDynamicPrefixes($php, 'demo.php', 'my_ext', 'Classes/Demo.php', ['translate'])->occurrences;
 
         self::assertCount(1, $occurrences);
         self::assertSame('LLL:EXT:my_ext/Resources/Private/Language/locallang.xlf:helper.key', $occurrences[0]->key);
@@ -84,7 +84,7 @@ PHP;
         };
         $extractor = new AstTranslationExtractor(new ReferenceNormalizer(), $logger);
 
-        self::assertSame([], $extractor->extract('<?php this is not valid', 'bad.php', 'my_ext', 'Classes/Bad.php', []));
+        self::assertSame([], $extractor->extractWithDynamicPrefixes('<?php this is not valid', 'bad.php', 'my_ext', 'Classes/Bad.php', [])->occurrences);
         self::assertCount(1, $logger->messages);
         self::assertStringContainsString('bad.php', $logger->messages[0]);
     }
@@ -111,32 +111,11 @@ PHP;
         self::assertSame('Classes/Demo.php', $findings->dynamicCandidates[0]->file);
     }
 
-    public function testExtractWithDynamicPrefixesLogsAnUnparsableFileOnce(): void
-    {
-        $logger = new class extends AbstractLogger {
-            /** @var list<string> */
-            public array $messages = [];
-
-            public function log($level, string|Stringable $message, array $context = []): void
-            {
-                $this->messages[] = (string) $message;
-            }
-        };
-        $extractor = new AstTranslationExtractor(new ReferenceNormalizer(), $logger);
-
-        $findings = $extractor->extractWithDynamicPrefixes('<?php this is not valid', '/abs/bad.php', 'my_ext', 'Classes/Bad.php', []);
-
-        self::assertSame([], $findings->occurrences);
-        self::assertSame([], $findings->dynamicCandidates);
-        self::assertCount(1, $logger->messages);
-        self::assertStringContainsString('/abs/bad.php', $logger->messages[0]);
-    }
-
     public function testReturnsEmptyArrayWhenNoCallsMatch(): void
     {
         $php = "<?php return ['foo' => 'bar'];";
 
-        self::assertSame([], $this->extractor->extract($php, 'noop.php', 'my_ext', 'Classes/Noop.php', ['translate']));
+        self::assertSame([], $this->extractor->extractWithDynamicPrefixes($php, 'noop.php', 'my_ext', 'Classes/Noop.php', ['translate'])->occurrences);
     }
 
     public function testReportsLineNumbersFromAst(): void
@@ -152,7 +131,7 @@ final class Located {
 }
 PHP;
 
-        $occurrences = $this->extractor->extract($php, 'located.php', 'my_ext', 'Classes/Located.php', []);
+        $occurrences = $this->extractor->extractWithDynamicPrefixes($php, 'located.php', 'my_ext', 'Classes/Located.php', [])->occurrences;
 
         self::assertCount(1, $occurrences);
         self::assertSame(6, $occurrences[0]->line);
@@ -163,7 +142,7 @@ PHP;
         // Callers iterate the returned list — guarantee well-typed instances rather than tuples.
         $php = "<?php \$x->sL('LLL:EXT:my_ext/Resources/Private/Language/locallang.xlf:a');";
 
-        $result = $this->extractor->extract($php, 't.php', 'my_ext', 'Classes/T.php', []);
+        $result = $this->extractor->extractWithDynamicPrefixes($php, 't.php', 'my_ext', 'Classes/T.php', [])->occurrences;
 
         self::assertSame('LLL:EXT:my_ext/Resources/Private/Language/locallang.xlf:a', $result[0]->key);
     }

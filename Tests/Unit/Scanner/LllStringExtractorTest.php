@@ -13,7 +13,8 @@ declare(strict_types=1);
 
 namespace MoveElevator\Typo3TranslationValidator\Tests\Unit\Scanner;
 
-use MoveElevator\Typo3TranslationValidator\Scanner\LllStringExtractor;
+use MoveElevator\Typo3TranslationValidator\Result\{DynamicReferenceCandidate, ReferenceOccurrence};
+use MoveElevator\Typo3TranslationValidator\Scanner\{ClassConstantIndex, LllStringExtractor};
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -34,7 +35,7 @@ return [
 ];
 PHP;
 
-        $found = $this->toArray(LllStringExtractor::extractFromPhpResolvingConcats($php));
+        $found = $this->toArray($this->references($php));
 
         self::assertCount(2, $found);
         self::assertSame('LLL:EXT:my_ext/Resources/Private/Language/locallang.xlf:foo', $found[0][0]);
@@ -52,7 +53,7 @@ PHP;
 return 'LLL:EXT:my_ext/Resources/Private/Language/locallang.xlf:real';
 PHP;
 
-        $found = $this->toArray(LllStringExtractor::extractFromPhpResolvingConcats($php));
+        $found = $this->toArray($this->references($php));
 
         self::assertCount(1, $found);
         self::assertSame('LLL:EXT:my_ext/Resources/Private/Language/locallang.xlf:real', $found[0][0]);
@@ -69,7 +70,7 @@ $base = 'LLL:EXT:my_ext/Resources/Private/Language/locallang_be.xlf:plugin.';
 $valid = 'LLL:EXT:my_ext/Resources/Private/Language/locallang.xlf:foo';
 PHP;
 
-        $found = $this->toArray(LllStringExtractor::extractFromPhpResolvingConcats($php));
+        $found = $this->toArray($this->references($php));
 
         self::assertCount(1, $found);
         self::assertSame('LLL:EXT:my_ext/Resources/Private/Language/locallang.xlf:foo', $found[0][0]);
@@ -86,7 +87,7 @@ return [
 ];
 PHP;
 
-        $found = $this->toArray(LllStringExtractor::extractFromPhpResolvingConcats($php));
+        $found = $this->toArray($this->references($php));
 
         self::assertCount(1, $found);
         self::assertSame('LLL:EXT:my_ext/Resources/Private/Language/locallang_db.xlf:tabs.access', $found[0][0]);
@@ -101,7 +102,7 @@ return [
 ];
 PHP;
 
-        $found = $this->toArray(LllStringExtractor::extractFromPhpResolvingConcats($php));
+        $found = $this->toArray($this->references($php));
 
         self::assertCount(1, $found);
         self::assertSame('LLL:EXT:my_ext/Resources/Private/Language/locallang_db.xlf:palette1', $found[0][0]);
@@ -124,7 +125,7 @@ return [
 ];
 PHP;
 
-        $keys = array_column($this->toArray(LllStringExtractor::extractFromPhpResolvingConcats($php)), 0);
+        $keys = array_column($this->toArray($this->references($php)), 0);
         sort($keys);
 
         self::assertSame(
@@ -196,7 +197,7 @@ return [
 ];
 PHP;
 
-        $found = $this->toArray(LllStringExtractor::extractFromPhpResolvingConcats($php));
+        $found = $this->toArray($this->references($php));
 
         self::assertCount(1, $found);
         self::assertSame('LLL:EXT:my_ext/Resources/Private/Language/locallang.xlf:real', $found[0][0]);
@@ -227,7 +228,7 @@ return [
 ];
 PHP;
 
-        $keys = array_column($this->toArray(LllStringExtractor::extractFromPhpResolvingConcats($php)), 0);
+        $keys = array_column($this->toArray($this->references($php)), 0);
         sort($keys);
         self::assertSame(
             [
@@ -250,7 +251,7 @@ return [
 ];
 PHP;
 
-        $keys = array_column($this->toArray(LllStringExtractor::extractFromPhpResolvingConcats($php)), 0);
+        $keys = array_column($this->toArray($this->references($php)), 0);
         sort($keys);
         self::assertSame(
             [
@@ -272,7 +273,7 @@ return [
 ];
 PHP;
 
-        $keys = array_column($this->toArray(LllStringExtractor::extractFromPhpResolvingConcats($php)), 0);
+        $keys = array_column($this->toArray($this->references($php)), 0);
         sort($keys);
         self::assertSame(
             [
@@ -296,7 +297,7 @@ PHP;
 
         // Only the two literal prefixes are emitted (which then get filtered by the
         // concat-artifact rule since they have no key after `.xlf:`).
-        self::assertSame([], $this->toArray(LllStringExtractor::extractFromPhpResolvingConcats($php)));
+        self::assertSame([], $this->toArray($this->references($php)));
     }
 
     public function testSkipsConcatWhenVariableRhsIsNotLiteral(): void
@@ -307,7 +308,7 @@ $ll = sprintf('LLL:EXT:%s/Resources/Private/Language/locallang.xlf:', 'my_ext');
 return ['x' => $ll . 'key'];
 PHP;
 
-        self::assertSame([], $this->toArray(LllStringExtractor::extractFromPhpResolvingConcats($php)));
+        self::assertSame([], $this->toArray($this->references($php)));
     }
 
     public function testSkipsConcatWhenAppendedKeyIsNotLiteral(): void
@@ -318,7 +319,7 @@ $ll = 'LLL:EXT:my_ext/Resources/Private/Language/locallang.xlf:';
 return ['x' => $ll . $dynamic];
 PHP;
 
-        self::assertSame([], $this->toArray(LllStringExtractor::extractFromPhpResolvingConcats($php)));
+        self::assertSame([], $this->toArray($this->references($php)));
     }
 
     public function testStillFiltersConcatArtifactsAfterResolution(): void
@@ -332,7 +333,7 @@ return [
 ];
 PHP;
 
-        $keys = array_column($this->toArray(LllStringExtractor::extractFromPhpResolvingConcats($php)), 0);
+        $keys = array_column($this->toArray($this->references($php)), 0);
         self::assertSame(
             ['LLL:EXT:my_ext/Resources/Private/Language/locallang.xlf:real_key'],
             $keys,
@@ -351,7 +352,7 @@ return [
 ];
 PHP;
 
-        $found = $this->toArray(LllStringExtractor::extractFromPhpResolvingConcats($php));
+        $found = $this->toArray($this->references($php));
         self::assertCount(1, $found);
         // Concat expression is on line 6 — line tracking should reflect the *use* site.
         self::assertSame(6, $found[0][1]);
@@ -369,7 +370,7 @@ return [
 ];
 PHP;
 
-        $keys = array_column($this->toArray(LllStringExtractor::extractFromPhpResolvingConcats($php, 'my_ext')), 0);
+        $keys = array_column($this->toArray($this->references($php, 'my_ext')), 0);
 
         self::assertSame(
             ['LLL:EXT:my_ext/Resources/Private/Language/locallang_db.xlf:pages.tx_status'],
@@ -386,7 +387,7 @@ PHP;
 return ['label' => 'LLL:EXT:' . Configuration::EXT_KEY . '/Resources/Private/Language/locallang_db.xlf:pages.tx_status'];
 PHP;
 
-        self::assertSame([], $this->toArray(LllStringExtractor::extractFromPhpResolvingConcats($php)));
+        self::assertSame([], $this->toArray($this->references($php)));
     }
 
     public function testSkipsClassConstantConcatWhenAppendedKeyIsDynamic(): void
@@ -398,7 +399,7 @@ PHP;
 return ['label' => 'LLL:EXT:' . Configuration::EXT_KEY . '/Resources/Private/Language/locallang_db.xlf:' . $dynamicKey];
 PHP;
 
-        self::assertSame([], $this->toArray(LllStringExtractor::extractFromPhpResolvingConcats($php, 'my_ext')));
+        self::assertSame([], $this->toArray($this->references($php, 'my_ext')));
     }
 
     public function testExtractReferencesFindsKeyedLllStringsInArbitraryText(): void
@@ -450,7 +451,7 @@ return [
 ];
 PHP;
 
-        $found = $this->toArray(LllStringExtractor::extractDynamicPrefixesFromPhpResolvingConcats($php));
+        $found = $this->toArray($this->prefixes($php));
 
         self::assertCount(1, $found);
         self::assertSame('plugin.', $found[0][0]);
@@ -465,7 +466,7 @@ $ll = 'LLL:EXT:my_ext/Resources/Private/Language/locallang.xlf:';
 return ['x' => $ll . 'key'];
 PHP;
 
-        self::assertSame([], $this->toArray(LllStringExtractor::extractDynamicPrefixesFromPhpResolvingConcats($php)));
+        self::assertSame([], $this->toArray($this->prefixes($php)));
     }
 
     public function testDynamicPrefixesFromPhpIgnoreWholeFileReferencesWithoutKey(): void
@@ -475,7 +476,7 @@ PHP;
 return ['labels' => 'LLL:EXT:my_ext/Resources/Private/Language/locallang_mod.xlf'];
 PHP;
 
-        self::assertSame([], $this->toArray(LllStringExtractor::extractDynamicPrefixesFromPhpResolvingConcats($php)));
+        self::assertSame([], $this->toArray($this->prefixes($php)));
     }
 
     public function testConcatenationWithoutTrailingDotIsADynamicPrefixNotAReference(): void
@@ -485,8 +486,8 @@ PHP;
 return $lang->sL('LLL:EXT:my_ext/Resources/Private/Language/locallang.xlf:status_' . $status);
 PHP;
 
-        self::assertSame([], $this->toArray(LllStringExtractor::extractFromPhpResolvingConcats($php)));
-        $found = $this->toArray(LllStringExtractor::extractDynamicPrefixesFromPhpResolvingConcats($php));
+        self::assertSame([], $this->toArray($this->references($php)));
+        $found = $this->toArray($this->prefixes($php));
         self::assertCount(1, $found);
         self::assertSame('status_', $found[0][0]);
         self::assertSame(2, $found[0][1]);
@@ -500,8 +501,8 @@ $ll = 'LLL:EXT:my_ext/Resources/Private/Language/locallang.xlf:status_';
 return $ll . $status;
 PHP;
 
-        self::assertSame([], $this->toArray(LllStringExtractor::extractFromPhpResolvingConcats($php)));
-        $found = $this->toArray(LllStringExtractor::extractDynamicPrefixesFromPhpResolvingConcats($php));
+        self::assertSame([], $this->toArray($this->references($php)));
+        $found = $this->toArray($this->prefixes($php));
         self::assertSame('status_', $found[0][0] ?? null);
         self::assertCount(1, $found);
     }
@@ -513,8 +514,8 @@ PHP;
 return sprintf('LLL:EXT:my_ext/Resources/Private/Language/locallang.xlf:kind.%s', $kind);
 PHP;
 
-        self::assertSame([], $this->toArray(LllStringExtractor::extractFromPhpResolvingConcats($php)));
-        $found = $this->toArray(LllStringExtractor::extractDynamicPrefixesFromPhpResolvingConcats($php));
+        self::assertSame([], $this->toArray($this->references($php)));
+        $found = $this->toArray($this->prefixes($php));
         self::assertSame([['kind.', 2]], $found);
     }
 
@@ -525,8 +526,8 @@ PHP;
 return $lang->sL("LLL:EXT:my_ext/Resources/Private/Language/locallang.xlf:type.$type");
 PHP;
 
-        self::assertSame([], $this->toArray(LllStringExtractor::extractFromPhpResolvingConcats($php)));
-        $found = $this->toArray(LllStringExtractor::extractDynamicPrefixesFromPhpResolvingConcats($php));
+        self::assertSame([], $this->toArray($this->references($php)));
+        $found = $this->toArray($this->prefixes($php));
         self::assertSame([['type.', 2]], $found);
     }
 
@@ -537,7 +538,7 @@ PHP;
 return $unknown . 'LLL:EXT:my_ext/Resources/Private/Language/locallang.xlf:real_key';
 PHP;
 
-        $found = $this->toArray(LllStringExtractor::extractFromPhpResolvingConcats($php));
+        $found = $this->toArray($this->references($php));
         self::assertSame('LLL:EXT:my_ext/Resources/Private/Language/locallang.xlf:real_key', $found[0][0] ?? null);
     }
 
@@ -562,6 +563,22 @@ labels: 'LLL:EXT:my_ext/Resources/Private/Language/locallang_mod.xlf'
 YAML;
 
         self::assertSame([], $this->toArray(LllStringExtractor::extractDynamicPrefixesFromYaml($yaml)));
+    }
+
+    /**
+     * @return list<array{0: string, 1: int}>
+     */
+    private function references(string $php, ?string $extensionKey = null, ?ClassConstantIndex $constants = null): array
+    {
+        return array_map(static fn (ReferenceOccurrence $occurrence): array => [$occurrence->key, $occurrence->line], LllStringExtractor::extractFromPhp($php, 'Demo.php', $extensionKey, $constants)->occurrences);
+    }
+
+    /**
+     * @return list<array{0: string, 1: int}>
+     */
+    private function prefixes(string $php, ?string $extensionKey = null, ?ClassConstantIndex $constants = null): array
+    {
+        return array_map(static fn (DynamicReferenceCandidate $candidate): array => [$candidate->staticPrefix, $candidate->line], LllStringExtractor::extractFromPhp($php, 'Demo.php', $extensionKey, $constants)->dynamicCandidates);
     }
 
     /**
