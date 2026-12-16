@@ -23,7 +23,7 @@ TYPO3 extension `typo3_translation_validator` (`move-elevator/typo3-translation-
 - `Tests/Acceptance/Fixtures/packages/`: fixture extensions for the TYPO3 instances; `translation_test` ships intentionally broken translation files
 - `Tests/CGL/`: isolated Composer project with the code style, static analysis and migration tooling. Its `composer.lock` is committed and updated by Renovate, so tool releases only reach CI through a Renovate PR
 - `Documentation/`: RST documentation for docs.typo3.org (`composer docs` renders it locally)
-- `.ddev/`: managed by the DDEV add-on `konradmichalik/ddev-typo3-multi-version-extension`, never edited by hand. Project additions: `commands/web/check-ext`, `docker-compose.zz-project.yaml`
+- `.ddev/`: managed by the DDEV add-on `konradmichalik/ddev-typo3-multi-version-extension`, never edited by hand. Project additions: `commands/web/check-ext`, `docker-compose.zz-project.yaml`, `.setup/project.sh` (Composer plugin allowance and the fixture extensions for the sandboxes)
 
 ## Development commands
 
