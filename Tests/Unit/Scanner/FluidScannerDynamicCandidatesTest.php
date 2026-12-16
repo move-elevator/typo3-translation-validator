@@ -89,7 +89,11 @@ HTML);
 
         $findings = $this->scanner->scanWithCandidates('my_ext', $this->extPath);
 
-        self::assertSame($this->scanner->scan('my_ext', $this->extPath), $findings->occurrences);
+        $plain = $this->scanner->scan('my_ext', $this->extPath);
+        self::assertSame(
+            array_map(static fn ($o) => [$o->key, $o->file, $o->line], $plain),
+            array_map(static fn ($o) => [$o->key, $o->file, $o->line], $findings->occurrences),
+        );
         self::assertCount(1, $findings->occurrences);
         self::assertSame('LLL:EXT:my_ext/Resources/Private/Language/locallang.xlf:static.key', $findings->occurrences[0]->key);
         self::assertCount(1, $findings->dynamicCandidates);
