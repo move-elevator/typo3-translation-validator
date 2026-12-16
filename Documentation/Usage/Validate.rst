@@ -163,8 +163,8 @@ Code Meaning
 ==== =======================
 0    no findings at or above the ``--fail-on`` threshold. With the default
      ``--fail-on=error`` warnings still give ``0``. The same applies when an
-     extension has no translation files or ``--vendor`` matches nothing (both
-     with a warning)
+     extension has no translation files (warning in the ``cli`` format only)
+     or ``--vendor`` matches nothing (warning in every format)
 1    one or more findings at or above ``--fail-on`` threshold, or the run
      could not start (invalid option, unknown extension, broken configuration)
 ==== =======================

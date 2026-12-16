@@ -66,8 +66,8 @@ Besides cross-extension references and references with a fallback, a key is
   ``Resources/Private/{Templates,Partials,Layouts}/<Name>/`` whose directory
   name is multi-word PascalCase (``IndexedSearch``). Such a template is
   commonly an override for another extension, which resolves bare keys against
-  its own extension. Single-word directories (``Form``, ``Mail``) are still
-  checked
+  its own extension. Single-word directories (``Form``, ``Mail``) and a
+  directory that matches the scanned extension's own key are still checked
 * it is a ``labels`` reference of a backend module in
   ``Configuration/Backend/Modules.php``, which expands to keys a module needs
   only partly

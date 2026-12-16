@@ -89,13 +89,16 @@ below lists known gaps and the recommended workaround.
         (``?>``) are not resolved. A property default can be overwritten by a
         subclass or constructor, the index only knows the declaration. The
         index is keyed by the short class name, so when two classes of that
-        name exist the last one read wins. A file with a syntax error
-        contributes what is found before the error. The affected keys show up
+        name exist the last one read wins. A syntax error does not stop the
+        index, the whole file is read as tokens, but badly unbalanced braces can
+        hide the members after them. The affected keys show up
         as dynamic or unresolved, silence them with
         ``orphans.suppressions`` or move the value into a plain string constant.
     * - PHP files that do not parse are skipped
       - A PHP file with a syntax error yields no references. PhpScanner logs
-        it as a notice, TcaScanner and ConfigurationScanner skip it silently.
+        it as a notice, and so does ConfigurationScanner when
+        ``translationHelperMethods`` is configured. TcaScanner and
+        ConfigurationScanner without helper methods skip it silently.
         Fix the file or run the scan on a branch that parses.
     * - Keys that only appear as a plain string literal
       - A key can travel as a literal before it reaches a translation call
