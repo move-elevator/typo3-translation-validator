@@ -193,7 +193,8 @@ final class FindOrphansCommandTest extends FunctionalTestCase
         ]);
 
         self::assertSame(Command::FAILURE, $exitCode);
-        self::assertStringContainsString('not found', $this->commandTester->getDisplay());
+        // The error block wraps at the terminal width, which splits the message across lines
+        self::assertStringContainsString('not found', preg_replace('/\s+/', ' ', $this->commandTester->getDisplay()) ?? '');
     }
 
     public function testKeysReferencedOnlyViaTypoScriptFlexFormOrJsAreNotReportedAsOrphans(): void
