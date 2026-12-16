@@ -1,0 +1,4 @@
+orphans:
+  suppressions:
+    # Default key shipped with the extension, not referenced by any source
+    - 'extension.title'
