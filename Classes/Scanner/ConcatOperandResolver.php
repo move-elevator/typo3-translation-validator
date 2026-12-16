@@ -31,7 +31,7 @@ use function is_string;
  */
 final class ConcatOperandResolver
 {
-    private const LLL_PREFIX = 'LLL:EXT:';
+    public const LLL_PREFIX = 'LLL:EXT:';
 
     /**
      * Maps variable name → resolved literal value, or null if the variable is

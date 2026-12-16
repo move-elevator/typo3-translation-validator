@@ -15,7 +15,7 @@ namespace MoveElevator\Typo3TranslationValidator\Scanner;
 
 use MoveElevator\Typo3TranslationValidator\Resolver\{DomainResolver, ReferenceNormalizer};
 use MoveElevator\Typo3TranslationValidator\Result\{DynamicReferenceCandidate, ReferenceOccurrence};
-use MoveElevator\Typo3TranslationValidator\Utility\{SourceFile, StringUtility};
+use MoveElevator\Typo3TranslationValidator\Utility\{StringUtility};
 
 use function in_array;
 use function strlen;
@@ -58,7 +58,8 @@ final class FluidScanner extends AbstractScanner implements DynamicCandidateProv
         $extensionRoot = $this->normalizeExtensionRoot($extensionPath);
 
         $occurrences = [];
-        foreach ($this->readTemplates($extensionRoot) as [$relativePath, $stripped]) {
+        foreach ($this->readFiles($extensionRoot, self::TEMPLATE_ROOT, self::TEMPLATE_EXTENSIONS) as [$content, $relativePath]) {
+            $stripped = $this->maskCommentsAndCdata($content);
             array_push(
                 $occurrences,
                 ...$this->extractFromAttributeSyntax($stripped, $extensionKey, $extensionRoot, $relativePath),
@@ -72,7 +73,8 @@ final class FluidScanner extends AbstractScanner implements DynamicCandidateProv
     public function scanDynamicCandidates(string $extensionKey, string $extensionPath): array
     {
         $candidates = [];
-        foreach ($this->readTemplates($this->normalizeExtensionRoot($extensionPath)) as [$relativePath, $stripped]) {
+        foreach ($this->readFiles($this->normalizeExtensionRoot($extensionPath), self::TEMPLATE_ROOT, self::TEMPLATE_EXTENSIONS) as [$content, $relativePath]) {
+            $stripped = $this->maskCommentsAndCdata($content);
             array_push(
                 $candidates,
                 ...$this->extractDynamicCandidatesFromAttributeSyntax($stripped, $relativePath),
@@ -81,21 +83,6 @@ final class FluidScanner extends AbstractScanner implements DynamicCandidateProv
         }
 
         return $candidates;
-    }
-
-    /**
-     * @return iterable<array{0: string, 1: string}> relative path and the content with comments and CDATA masked
-     */
-    private function readTemplates(string $extensionRoot): iterable
-    {
-        foreach ($this->findFiles($extensionRoot.'/'.self::TEMPLATE_ROOT, self::TEMPLATE_EXTENSIONS) as $file) {
-            $content = SourceFile::read($file->getRealPath());
-            if (null === $content) {
-                continue;
-            }
-
-            yield [$this->relativePath($extensionRoot, $file->getRealPath()), $this->maskCommentsAndCdata($content)];
-        }
     }
 
     /**

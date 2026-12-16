@@ -31,8 +31,6 @@ use function is_string;
  */
 final class LllConcatVisitor extends NodeVisitorAbstract
 {
-    private const LLL_PREFIX = 'LLL:EXT:';
-
     /** @var list<array{0: string, 1: int, 2: int}> value, line, {@see spl_object_id()} of the literal */
     private array $directLiterals = [];
 
@@ -134,7 +132,7 @@ final class LllConcatVisitor extends NodeVisitorAbstract
         $covered = [];
         foreach ($this->concats as [$operands, $enclosingClass, $line]) {
             [$value, $complete] = $this->resolver->resolveOperands($operands, $enclosingClass);
-            if (!str_contains($value, self::LLL_PREFIX)) {
+            if (!str_contains($value, ConcatOperandResolver::LLL_PREFIX)) {
                 continue;
             }
             if ($complete) {
@@ -143,15 +141,25 @@ final class LllConcatVisitor extends NodeVisitorAbstract
             }
 
             $leading[] = [$value, $line];
-            $first = $operands[0];
-            if ($first instanceof String_) {
-                $covered[spl_object_id($first)] = true;
-            } elseif ($first instanceof Variable && is_string($first->name) && null !== $this->resolver->literalIdOf($first->name)) {
-                $covered[$this->resolver->literalIdOf($first->name)] = true;
+            $literalId = $this->leadingLiteralId($operands[0]);
+            if (null !== $literalId) {
+                $covered[$literalId] = true;
             }
         }
 
         return $this->analysis = ['resolved' => $resolved, 'leading' => $leading, 'covered' => $covered];
+    }
+
+    /**
+     * The literal a chain starts with, directly or through a variable assigned from it.
+     */
+    private function leadingLiteralId(Node $first): ?int
+    {
+        if ($first instanceof String_) {
+            return spl_object_id($first);
+        }
+
+        return $first instanceof Variable && is_string($first->name) ? $this->resolver->literalIdOf($first->name) : null;
     }
 
     private function enterClassLike(ClassLike $node): void
@@ -175,7 +183,7 @@ final class LllConcatVisitor extends NodeVisitorAbstract
         // `str_contains` (not `str_starts_with`) because TCA `showitem`
         // strings embed the reference after a marker prefix, e.g.
         // `--div--;LLL:EXT:…:key, field1` or `--palette--;;LLL:EXT:…:key`.
-        if (str_contains($node->value, self::LLL_PREFIX)) {
+        if (str_contains($node->value, ConcatOperandResolver::LLL_PREFIX)) {
             $this->directLiterals[] = [$node->value, $node->getStartLine(), spl_object_id($node)];
         }
     }
