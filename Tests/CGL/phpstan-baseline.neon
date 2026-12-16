@@ -7,18 +7,6 @@ parameters:
 			path: ../../Classes/Command/FindOrphansCommand.php
 
 		-
-			message: '#^Unused MoveElevator\\Typo3TranslationValidator\\Configuration\:\:EXT_KEY \(all usages excluded by tests excluder\)$#'
-			identifier: shipmonk.deadConstant
-			count: 1
-			path: ../../Classes/Configuration.php
-
-		-
-			message: '#^Unused MoveElevator\\Typo3TranslationValidator\\Configuration\:\:EXT_NAME \(all usages excluded by tests excluder\)$#'
-			identifier: shipmonk.deadConstant
-			count: 1
-			path: ../../Classes/Configuration.php
-
-		-
 			message: '#^Class cognitive complexity is 46, keep it under 40$#'
 			identifier: complexity.classLike
 			count: 1
@@ -30,14 +18,3 @@ parameters:
 			count: 1
 			path: ../../Classes/Scanner/LllConcatVisitor.php
 
-		-
-			message: '#^Call to static method PHPUnit\\Framework\\Assert\:\:assertSame\(\) with ''Typo3TranslationVal…'' and ''Typo3TranslationVal…'' will always evaluate to true\.$#'
-			identifier: staticMethod.alreadyNarrowedType
-			count: 1
-			path: ../Unit/ConfigurationTest.php
-
-		-
-			message: '#^Call to static method PHPUnit\\Framework\\Assert\:\:assertSame\(\) with ''typo3_translation…'' and ''typo3_translation…'' will always evaluate to true\.$#'
-			identifier: staticMethod.alreadyNarrowedType
-			count: 1
-			path: ../Unit/ConfigurationTest.php
