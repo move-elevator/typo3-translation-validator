@@ -26,6 +26,7 @@ use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\{InputArgument, InputInterface, InputOption};
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
+use TYPO3\CMS\Core\Context\Context;
 
 use function count;
 use function in_array;
@@ -48,6 +49,7 @@ final class FindOrphansCommand extends Command
         private readonly BaselinePathResolver $baselinePathResolver,
         private readonly BaselineStore $baselineStore,
         private readonly BaselineFilter $baselineFilter,
+        private readonly Context $context,
     ) {
         parent::__construct();
     }
@@ -253,7 +255,7 @@ final class FindOrphansCommand extends Command
 
             try {
                 $baselinePath = $this->baselinePathResolver->resolve($extensions[$extensionKey], $baselineFileOverride);
-                $this->baselineStore->write($baselinePath, $report, date('Y-m-d'));
+                $this->baselineStore->write($baselinePath, $report, date('Y-m-d', $this->context->getPropertyFromAspect('date', 'timestamp')));
             } catch (RuntimeException $exception) {
                 $io->error($exception->getMessage());
 
