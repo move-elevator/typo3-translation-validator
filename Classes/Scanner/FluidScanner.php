@@ -15,7 +15,7 @@ namespace MoveElevator\Typo3TranslationValidator\Scanner;
 
 use MoveElevator\Typo3TranslationValidator\Resolver\{DomainResolver, ReferenceNormalizer};
 use MoveElevator\Typo3TranslationValidator\Result\{DynamicReferenceCandidate, ReferenceOccurrence};
-use MoveElevator\Typo3TranslationValidator\Utility\{StringUtility};
+use MoveElevator\Typo3TranslationValidator\Utility\StringUtility;
 
 use function in_array;
 use function strlen;
