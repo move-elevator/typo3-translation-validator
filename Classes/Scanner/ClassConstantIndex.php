@@ -13,11 +13,6 @@ declare(strict_types=1);
 
 namespace MoveElevator\Typo3TranslationValidator\Scanner;
 
-use PhpParser\{Error, NodeFinder, ParserFactory};
-use PhpParser\Node\Identifier;
-use PhpParser\Node\Scalar\String_;
-use PhpParser\Node\Stmt\ClassLike;
-
 /**
  * ClassConstantIndex.
  *
@@ -34,19 +29,9 @@ final class ClassConstantIndex
 
     public function addSource(string $php): void
     {
-        try {
-            $ast = (new ParserFactory())->createForHostVersion()->parse($php);
-        } catch (Error) {
-            return;
-        }
-
-        if (null === $ast) {
-            return;
-        }
-
-        foreach ((new NodeFinder())->findInstanceOf($ast, ClassLike::class) as $classLike) {
-            $this->indexClassLike($classLike);
-        }
+        $members = (new ClassMemberTokenReader())->read($php);
+        $this->map = array_replace($this->map, $members['constants']);
+        $this->properties = array_replace($this->properties, $members['properties']);
     }
 
     public function lookup(string $shortClassName, string $constName): ?string
@@ -57,37 +42,5 @@ final class ClassConstantIndex
     public function lookupProperty(string $shortClassName, string $propertyName): ?string
     {
         return $this->properties[$shortClassName.'::$'.$propertyName] ?? null;
-    }
-
-    private function indexClassLike(ClassLike $classLike): void
-    {
-        if (!$classLike->name instanceof Identifier) {
-            return;
-        }
-        $shortName = $classLike->name->toString();
-        $this->indexConstants($shortName, $classLike);
-        $this->indexProperties($shortName, $classLike);
-    }
-
-    private function indexConstants(string $shortName, ClassLike $classLike): void
-    {
-        foreach ($classLike->getConstants() as $classConst) {
-            foreach ($classConst->consts as $const) {
-                if ($const->value instanceof String_) {
-                    $this->map[$shortName.'::'.$const->name->toString()] = $const->value->value;
-                }
-            }
-        }
-    }
-
-    private function indexProperties(string $shortName, ClassLike $classLike): void
-    {
-        foreach ($classLike->getProperties() as $property) {
-            foreach ($property->props as $prop) {
-                if ($prop->default instanceof String_) {
-                    $this->properties[$shortName.'::$'.$prop->name->toString()] = $prop->default->value;
-                }
-            }
-        }
     }
 }

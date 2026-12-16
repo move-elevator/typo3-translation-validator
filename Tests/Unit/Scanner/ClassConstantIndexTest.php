@@ -111,4 +111,154 @@ final class ClassConstantIndexTest extends TestCase
         self::assertSame('const-value', $index->lookup('Demo', 'LLL'));
         self::assertSame('prop-value', $index->lookupProperty('Demo', 'LLL'));
     }
+
+    public function testCollectsMembersOfInterfacesTraitsAndEnums(): void
+    {
+        $index = new ClassConstantIndex();
+        $index->addSource(<<<'PHP'
+<?php
+interface HasKey { public const KEY = 'interface-key'; }
+trait Keyed { protected static string $label = 'trait-label'; }
+enum Status: string { case Active = 'a'; public const TABLE = 'enum-table'; }
+PHP);
+
+        self::assertSame('interface-key', $index->lookup('HasKey', 'KEY'));
+        self::assertSame('trait-label', $index->lookupProperty('Keyed', 'label'));
+        self::assertSame('enum-table', $index->lookup('Status', 'TABLE'));
+    }
+
+    public function testCollectsTypedAndMultipleConstantsInOneStatement(): void
+    {
+        $index = new ClassConstantIndex();
+        $index->addSource("<?php final class Demo { final public const string A = 'a', B = 'b'; const C = ['x'], D = 'd'; }");
+
+        self::assertSame('a', $index->lookup('Demo', 'A'));
+        self::assertSame('b', $index->lookup('Demo', 'B'));
+        self::assertNull($index->lookup('Demo', 'C'));
+        self::assertSame('d', $index->lookup('Demo', 'D'));
+    }
+
+    public function testAcceptsReservedWordsAsConstantNames(): void
+    {
+        $index = new ClassConstantIndex();
+        $index->addSource("<?php class Demo { const DEFAULT = 'fallback'; }");
+
+        self::assertSame('fallback', $index->lookup('Demo', 'DEFAULT'));
+    }
+
+    public function testIgnoresConcatenatedValues(): void
+    {
+        $index = new ClassConstantIndex();
+        $index->addSource("<?php class Demo { const A = 'a' . 'b'; public static \$p = 'a' . 'b'; }");
+
+        self::assertNull($index->lookup('Demo', 'A'));
+        self::assertNull($index->lookupProperty('Demo', 'p'));
+    }
+
+    public function testDecodesEscapesOfQuotedStrings(): void
+    {
+        $index = new ClassConstantIndex();
+        $index->addSource('<?php class Demo { const SINGLE = \'it\\\'s\'; const DOUBLE = "tab\\there"; }');
+
+        self::assertSame("it's", $index->lookup('Demo', 'SINGLE'));
+        self::assertSame("tab\there", $index->lookup('Demo', 'DOUBLE'));
+    }
+
+    public function testIgnoresVariablesOutsideOfMemberDeclarations(): void
+    {
+        $index = new ClassConstantIndex();
+        $index->addSource(<<<'PHP'
+<?php
+class Demo {
+    public function __construct(private string $promoted = 'promoted', private int $n = 0) {}
+    public function run(string $argument = 'argument', int $count = 0): void
+    {
+        static $cache = 'cache';
+        $local = 'local';
+        $fn = static function (string $inner = 'inner'): void {};
+    }
+}
+PHP);
+
+        foreach (['promoted', 'argument', 'cache', 'local', 'inner'] as $name) {
+            self::assertNull($index->lookupProperty('Demo', $name), $name);
+        }
+    }
+
+    public function testIgnoresMembersOfAnonymousClasses(): void
+    {
+        $index = new ClassConstantIndex();
+        $index->addSource(<<<'PHP'
+<?php
+class Outer {
+    public function make(): object
+    {
+        return new class(function () { return 1; }) { const HIDDEN = 'hidden'; public string $p = 'hidden'; };
+    }
+    const VISIBLE = 'visible';
+}
+PHP);
+
+        self::assertNull($index->lookup('', 'HIDDEN'));
+        self::assertNull($index->lookup('Outer', 'HIDDEN'));
+        self::assertSame('visible', $index->lookup('Outer', 'VISIBLE'));
+    }
+
+    public function testClassConstantFetchDoesNotOpenAClassBody(): void
+    {
+        $index = new ClassConstantIndex();
+        $index->addSource(<<<'PHP'
+<?php
+class Demo {
+    public function name(): string { return self::class; }
+    public function other(): void { static $leak = 'leak'; }
+    const AFTER = 'after';
+}
+PHP);
+
+        self::assertSame('after', $index->lookup('Demo', 'AFTER'));
+        self::assertNull($index->lookupProperty('Demo', 'leak'));
+    }
+
+    public function testLastDeclarationWins(): void
+    {
+        $index = new ClassConstantIndex();
+        $index->addSource("<?php class Demo { const A = 'first'; }");
+        $index->addSource("<?php class Demo { const A = 'second'; }");
+
+        self::assertSame('second', $index->lookup('Demo', 'A'));
+    }
+
+    public function testLastDeclarationWinsWithinOneSource(): void
+    {
+        $index = new ClassConstantIndex();
+        $index->addSource("<?php namespace One { class Demo { const A = 'first'; } } namespace Two { class Demo { const A = 'second'; } }");
+
+        self::assertSame('second', $index->lookup('Demo', 'A'));
+    }
+
+    public function testPunctuationInsideStringsDoesNotCloseBlocks(): void
+    {
+        $index = new ClassConstantIndex();
+        $index->addSource(<<<'PHP'
+<?php
+class Demo {
+    public function f(string $x): string { return "$x}" . "$x)" . "{{"; }
+    const KEY = 'key';
+    public string $prop = 'prop';
+}
+PHP);
+
+        self::assertSame('key', $index->lookup('Demo', 'KEY'));
+        self::assertSame('prop', $index->lookupProperty('Demo', 'prop'));
+    }
+
+    public function testSkipsLiteralsWithInvalidEscapes(): void
+    {
+        $index = new ClassConstantIndex();
+        $index->addSource('<?php class Demo { const BAD = "\\u{FFFFFFFF}"; const GOOD = \'good\'; }');
+
+        self::assertNull($index->lookup('Demo', 'BAD'));
+        self::assertSame('good', $index->lookup('Demo', 'GOOD'));
+    }
 }
