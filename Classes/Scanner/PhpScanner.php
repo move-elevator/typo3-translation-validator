@@ -13,7 +13,7 @@ declare(strict_types=1);
 
 namespace MoveElevator\Typo3TranslationValidator\Scanner;
 
-use MoveElevator\Typo3TranslationValidator\Result\{DynamicReferenceCandidate, ReferenceOccurrence};
+use MoveElevator\Typo3TranslationValidator\Result\{ReferenceOccurrence, ScanFindings};
 use MoveElevator\Typo3TranslationValidator\Service\ExtensionConfigLoader;
 use MoveElevator\Typo3TranslationValidator\Utility\SourceFile;
 
@@ -23,7 +23,7 @@ use MoveElevator\Typo3TranslationValidator\Utility\SourceFile;
  * @author Konrad Michalik <hej@konradmichalik.dev>
  * @license GPL-2.0-or-later
  */
-final class PhpScanner extends AbstractScanner implements DynamicCandidateProviderInterface
+final class PhpScanner extends AbstractScanner implements ScanFindingsProviderInterface
 {
     private const CLASSES_RELATIVE_PATH = 'Classes';
 
@@ -35,11 +35,17 @@ final class PhpScanner extends AbstractScanner implements DynamicCandidateProvid
 
     public function scan(string $extensionKey, string $extensionPath): array
     {
+        return $this->scanWithCandidates($extensionKey, $extensionPath)->occurrences;
+    }
+
+    public function scanWithCandidates(string $extensionKey, string $extensionPath): ScanFindings
+    {
         $extensionRoot = $this->normalizeExtensionRoot($extensionPath);
         $helperMethods = $this->configLoader->loadTranslationHelperMethods($extensionPath);
         $constants = $this->constantIndexFactory->forExtension($extensionPath);
 
         $occurrences = [];
+        $candidates = [];
         foreach ($this->findFiles($extensionRoot.'/'.self::CLASSES_RELATIVE_PATH, ['php']) as $file) {
             $content = SourceFile::read($file->getRealPath());
             if (null === $content) {
@@ -49,29 +55,13 @@ final class PhpScanner extends AbstractScanner implements DynamicCandidateProvid
             // Besides translate() calls, labels are frequently referenced as plain
             // `LLL:EXT:` literals or `'LLL:EXT:' . self::EXT_KEY . '/…:key'`
             // concatenations inside config arrays (flash messages, registrations).
-            // Both are collected from one parse of the file.
-            foreach ($this->astExtractor->extractIncludingLllLiterals($content, $file->getRealPath(), $extensionKey, $relativePath, $helperMethods, $constants) as $occurrence) {
-                $occurrences[] = $occurrence;
-            }
+            // References and dynamic candidates come from one parse of the file.
+            $findings = $this->astExtractor->extractWithDynamicPrefixes($content, $file->getRealPath(), $extensionKey, $relativePath, $helperMethods, $constants);
+            array_push($occurrences, ...$findings->occurrences);
+            array_push($candidates, ...$findings->dynamicCandidates);
         }
 
-        return $this->deduplicate($occurrences);
-    }
-
-    public function scanDynamicCandidates(string $extensionKey, string $extensionPath): array
-    {
-        $extensionRoot = $this->normalizeExtensionRoot($extensionPath);
-        $helperMethods = $this->configLoader->loadTranslationHelperMethods($extensionPath);
-        $constants = $this->constantIndexFactory->forExtension($extensionPath);
-
-        $candidates = [];
-        foreach ($this->readFiles($extensionRoot, self::CLASSES_RELATIVE_PATH, ['php']) as [$content, $relativePath]) {
-            foreach ($this->astExtractor->extractDynamicPrefixes($content, $extensionKey, $relativePath, $helperMethods, $constants) as [$prefix, $line]) {
-                $candidates[] = new DynamicReferenceCandidate($prefix, $relativePath, $line);
-            }
-        }
-
-        return $candidates;
+        return new ScanFindings($this->deduplicate($occurrences), $candidates);
     }
 
     /**

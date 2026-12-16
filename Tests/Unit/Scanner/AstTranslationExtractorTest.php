@@ -89,6 +89,49 @@ PHP;
         self::assertStringContainsString('bad.php', $logger->messages[0]);
     }
 
+    public function testExtractWithDynamicPrefixesReturnsReferencesAndCandidatesFromOneParse(): void
+    {
+        $php = <<<'PHP'
+<?php
+use TYPO3\CMS\Extbase\Utility\LocalizationUtility;
+final class Demo {
+    public function run(string $status): void {
+        LocalizationUtility::translate('greeting', 'my_ext');
+        LocalizationUtility::translate('state.' . $status, 'my_ext');
+    }
+}
+PHP;
+
+        $findings = $this->extractor->extractWithDynamicPrefixes($php, '/abs/Demo.php', 'my_ext', 'Classes/Demo.php', []);
+
+        self::assertCount(1, $findings->occurrences);
+        self::assertSame('LLL:EXT:my_ext/Resources/Private/Language/locallang.xlf:greeting', $findings->occurrences[0]->key);
+        self::assertCount(1, $findings->dynamicCandidates);
+        self::assertSame('state.', $findings->dynamicCandidates[0]->staticPrefix);
+        self::assertSame('Classes/Demo.php', $findings->dynamicCandidates[0]->file);
+    }
+
+    public function testExtractWithDynamicPrefixesLogsAnUnparsableFileOnce(): void
+    {
+        $logger = new class extends AbstractLogger {
+            /** @var list<string> */
+            public array $messages = [];
+
+            public function log($level, string|Stringable $message, array $context = []): void
+            {
+                $this->messages[] = (string) $message;
+            }
+        };
+        $extractor = new AstTranslationExtractor(new ReferenceNormalizer(), $logger);
+
+        $findings = $extractor->extractWithDynamicPrefixes('<?php this is not valid', '/abs/bad.php', 'my_ext', 'Classes/Bad.php', []);
+
+        self::assertSame([], $findings->occurrences);
+        self::assertSame([], $findings->dynamicCandidates);
+        self::assertCount(1, $logger->messages);
+        self::assertStringContainsString('/abs/bad.php', $logger->messages[0]);
+    }
+
     public function testReturnsEmptyArrayWhenNoCallsMatch(): void
     {
         $php = "<?php return ['foo' => 'bar'];";

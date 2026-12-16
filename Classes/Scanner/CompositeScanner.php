@@ -13,7 +13,7 @@ declare(strict_types=1);
 
 namespace MoveElevator\Typo3TranslationValidator\Scanner;
 
-use MoveElevator\Typo3TranslationValidator\Result\{DynamicReferenceCandidate, ReferenceOccurrence};
+use MoveElevator\Typo3TranslationValidator\Result\ScanFindings;
 
 /**
  * CompositeScanner.
@@ -32,40 +32,29 @@ final readonly class CompositeScanner
 
     /**
      * Run every registered scanner against the extension and merge their findings.
-     *
-     * @return list<ReferenceOccurrence>
+     * A scanner that implements {@see ScanFindingsProviderInterface} gives references
+     * and dynamic candidates in one pass, any other one gets its candidates from
+     * {@see DynamicCandidateProviderInterface} when it implements that.
      */
-    public function scan(string $extensionKey, string $extensionPath): array
+    public function scanWithCandidates(string $extensionKey, string $extensionPath): ScanFindings
     {
         $occurrences = [];
-        foreach ($this->scanners as $scanner) {
-            foreach ($scanner->scan($extensionKey, $extensionPath) as $occurrence) {
-                $occurrences[] = $occurrence;
-            }
-        }
-
-        return $occurrences;
-    }
-
-    /**
-     * Run {@see DynamicCandidateProviderInterface::scanDynamicCandidates()} on
-     * every registered scanner that implements it, merging their findings.
-     * Scanners that don't implement the interface are silently skipped.
-     *
-     * @return list<DynamicReferenceCandidate>
-     */
-    public function scanDynamicCandidates(string $extensionKey, string $extensionPath): array
-    {
         $candidates = [];
         foreach ($this->scanners as $scanner) {
-            if (!$scanner instanceof DynamicCandidateProviderInterface) {
+            if ($scanner instanceof ScanFindingsProviderInterface) {
+                $findings = $scanner->scanWithCandidates($extensionKey, $extensionPath);
+                array_push($occurrences, ...$findings->occurrences);
+                array_push($candidates, ...$findings->dynamicCandidates);
+
                 continue;
             }
-            foreach ($scanner->scanDynamicCandidates($extensionKey, $extensionPath) as $candidate) {
-                $candidates[] = $candidate;
+
+            array_push($occurrences, ...$scanner->scan($extensionKey, $extensionPath));
+            if ($scanner instanceof DynamicCandidateProviderInterface) {
+                array_push($candidates, ...$scanner->scanDynamicCandidates($extensionKey, $extensionPath));
             }
         }
 
-        return $candidates;
+        return new ScanFindings($occurrences, $candidates);
     }
 }

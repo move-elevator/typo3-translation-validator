@@ -78,7 +78,7 @@ final class LllStringExtractor
     /**
      * Reduce raw {@see LllConcatVisitor} candidates to keyed ``LLL:EXT:``
      * references. Public so callers that own the AST traversal themselves — see
-     * {@see AstTranslationExtractor::extractIncludingLllLiterals()} — can reuse
+     * {@see AstTranslationExtractor::extractWithDynamicPrefixes()} — can reuse
      * the same filter instead of re-parsing the file.
      *
      * @param iterable<array{0: string, 1: int}> $candidates

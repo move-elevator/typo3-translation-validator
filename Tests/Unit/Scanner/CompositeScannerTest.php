@@ -29,7 +29,7 @@ final class CompositeScannerTest extends TestCase
     {
         $composite = new CompositeScanner([]);
 
-        self::assertSame([], $composite->scan('my_ext', '/tmp/my_ext'));
+        self::assertSame([], $composite->scanWithCandidates('my_ext', '/tmp/my_ext')->occurrences);
     }
 
     public function testMergesOccurrencesFromAllScanners(): void
@@ -39,7 +39,7 @@ final class CompositeScannerTest extends TestCase
             $this->stubScanner([new ReferenceOccurrence('LLL:EXT:my_ext/.../locallang.xlf:b', 'b.php', 7)]),
         ]);
 
-        $result = $composite->scan('my_ext', '/tmp/my_ext');
+        $result = $composite->scanWithCandidates('my_ext', '/tmp/my_ext')->occurrences;
 
         self::assertCount(2, $result);
         $keys = array_map(static fn (ReferenceOccurrence $o) => $o->key, $result);
@@ -63,7 +63,7 @@ final class CompositeScannerTest extends TestCase
             $this->stubScanner([new ReferenceOccurrence('LLL:EXT:my_ext/.../locallang.xlf:a', 'tca.php', 12)]),
         ]);
 
-        $result = $composite->scan('my_ext', '/tmp/my_ext');
+        $result = $composite->scanWithCandidates('my_ext', '/tmp/my_ext')->occurrences;
 
         self::assertCount(2, $result);
         self::assertSame('fluid.html', $result[0]->file);
@@ -79,7 +79,7 @@ final class CompositeScannerTest extends TestCase
             ->with('my_ext', '/tmp/my_ext')
             ->willReturn([]);
 
-        (new CompositeScanner([$scanner]))->scan('my_ext', '/tmp/my_ext');
+        (new CompositeScanner([$scanner]))->scanWithCandidates('my_ext', '/tmp/my_ext');
     }
 
     /**
