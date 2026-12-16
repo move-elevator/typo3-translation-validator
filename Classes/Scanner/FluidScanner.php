@@ -58,21 +58,12 @@ final class FluidScanner extends AbstractScanner implements DynamicCandidateProv
         $extensionRoot = $this->normalizeExtensionRoot($extensionPath);
 
         $occurrences = [];
-        foreach ($this->findFiles($extensionRoot.'/'.self::TEMPLATE_ROOT, self::TEMPLATE_EXTENSIONS) as $file) {
-            $content = SourceFile::read($file->getRealPath());
-            if (null === $content) {
-                continue;
-            }
-
-            $relativePath = $this->relativePath($extensionRoot, $file->getRealPath());
-            $stripped = $this->maskCommentsAndCdata($content);
-
-            foreach ($this->extractFromAttributeSyntax($stripped, $extensionKey, $extensionRoot, $relativePath) as $occurrence) {
-                $occurrences[] = $occurrence;
-            }
-            foreach ($this->extractFromInlineSyntax($stripped, $extensionKey, $extensionRoot, $relativePath) as $occurrence) {
-                $occurrences[] = $occurrence;
-            }
+        foreach ($this->readTemplates($extensionRoot) as [$relativePath, $stripped]) {
+            array_push(
+                $occurrences,
+                ...$this->extractFromAttributeSyntax($stripped, $extensionKey, $extensionRoot, $relativePath),
+                ...$this->extractFromInlineSyntax($stripped, $extensionKey, $extensionRoot, $relativePath),
+            );
         }
 
         return $occurrences;
@@ -80,27 +71,31 @@ final class FluidScanner extends AbstractScanner implements DynamicCandidateProv
 
     public function scanDynamicCandidates(string $extensionKey, string $extensionPath): array
     {
-        $extensionRoot = $this->normalizeExtensionRoot($extensionPath);
-
         $candidates = [];
+        foreach ($this->readTemplates($this->normalizeExtensionRoot($extensionPath)) as [$relativePath, $stripped]) {
+            array_push(
+                $candidates,
+                ...$this->extractDynamicCandidatesFromAttributeSyntax($stripped, $relativePath),
+                ...$this->extractDynamicCandidatesFromInlineSyntax($stripped, $relativePath),
+            );
+        }
+
+        return $candidates;
+    }
+
+    /**
+     * @return iterable<array{0: string, 1: string}> relative path and the content with comments and CDATA masked
+     */
+    private function readTemplates(string $extensionRoot): iterable
+    {
         foreach ($this->findFiles($extensionRoot.'/'.self::TEMPLATE_ROOT, self::TEMPLATE_EXTENSIONS) as $file) {
             $content = SourceFile::read($file->getRealPath());
             if (null === $content) {
                 continue;
             }
 
-            $relativePath = $this->relativePath($extensionRoot, $file->getRealPath());
-            $stripped = $this->maskCommentsAndCdata($content);
-
-            foreach ($this->extractDynamicCandidatesFromAttributeSyntax($stripped, $relativePath) as $candidate) {
-                $candidates[] = $candidate;
-            }
-            foreach ($this->extractDynamicCandidatesFromInlineSyntax($stripped, $relativePath) as $candidate) {
-                $candidates[] = $candidate;
-            }
+            yield [$this->relativePath($extensionRoot, $file->getRealPath()), $this->maskCommentsAndCdata($content)];
         }
-
-        return $candidates;
     }
 
     /**
