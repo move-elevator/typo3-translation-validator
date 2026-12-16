@@ -167,8 +167,8 @@ vendor/bin/typo3 translations:orphans my_extension --baseline --fail-on=any
 | Local development                  | [`CONTRIBUTING.md`](CONTRIBUTING.md) |
 
 > [!NOTE]
-> Will be published on [docs.typo3.org](https://docs.typo3.org/) after the
-> first stable release.
+> The documentation is published on
+> [docs.typo3.org](https://docs.typo3.org/p/move-elevator/typo3-translation-validator/main/en-us/).
 
 ## 🧑‍💻 Contributing
 
