@@ -52,6 +52,26 @@ another namespace than ``f`` are never reported, as their resolution rules are
 unknown. The same applies to the JavaScript equivalent — a
 ``TYPO3.lang['key']`` access followed by a ``||`` or ``??`` fallback.
 
+Other references that are not reported
+======================================
+
+Besides cross-extension references and references with a fallback, a key is
+**not** reported as missing when:
+
+* it matches a pattern of :confval:`orphans.suppressions` (key glob)
+* the file containing the reference matches a pattern of
+  :confval:`orphans.ignorePaths` (path glob). The reference still counts for
+  orphan detection
+* it comes from a template under
+  ``Resources/Private/{Templates,Partials,Layouts}/<Name>/`` whose directory
+  name is multi-word PascalCase (``IndexedSearch``). Such a template is
+  commonly an override for another extension, which resolves bare keys against
+  its own extension. Single-word directories (``Form``, ``Mail``) are still
+  checked
+* it is a ``labels`` reference of a backend module in
+  ``Configuration/Backend/Modules.php``, which expands to keys a module needs
+  only partly
+
 When to enable
 ==============
 

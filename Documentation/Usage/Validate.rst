@@ -70,7 +70,8 @@ Options
     Discover and validate every extension owned by the given vendor(s). The
     vendor is the first part of the composer name, so packages without a
     composer name are never matched. TYPO3 core (package type
-    ``typo3-cms-framework``) is always excluded.
+    ``typo3-cms-framework``) is always excluded. Packages without a
+    ``Resources/Private/Language`` directory are skipped.
     Mutually exclusive with positional extension keys.
 
 ..  confval:: --strict
@@ -160,7 +161,10 @@ Exit codes
 ==== =======================
 Code Meaning
 ==== =======================
-0    no findings
+0    no findings at or above the ``--fail-on`` threshold. With the default
+     ``--fail-on=error`` warnings still give ``0``. The same applies when an
+     extension has no translation files or ``--vendor`` matches nothing (both
+     with a warning)
 1    one or more findings at or above ``--fail-on`` threshold, or the run
      could not start (invalid option, unknown extension, broken configuration)
 ==== =======================

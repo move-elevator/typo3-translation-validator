@@ -23,7 +23,7 @@ The extension ships two CLI commands:
       - ``translations:orphans``
       - Detects orphan (unused) translation keys by diffing XLIFF source keys
         against references collected from Fluid, TCA, PHP, ``Configuration/``,
-        TypoScript, FlexForms and JavaScript / JSON. Bidirectional check via
+        TypoScript, FlexForms, JavaScript / JSON and ``domain:key`` strings. Bidirectional check via
         ``--include-missing`` also reports broken references; ``--baseline`` /
         ``--generate-baseline`` freeze an existing backlog for incremental CI
         adoption.

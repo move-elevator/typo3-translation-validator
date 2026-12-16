@@ -126,7 +126,9 @@ Options
     against the vendor part of the composer name. TYPO3 core is always
     excluded. Mutually exclusive with positional extension keys. Scans them
     as one run, so cross-extension references count: see
-    :ref:`usage-orphans-cross-extension`.
+    :ref:`usage-orphans-cross-extension`. Packages without a
+    ``Resources/Private/Language`` directory are skipped. When nothing
+    matches, the command warns and exits ``0``.
 
 ..  confval:: --include-missing
 
@@ -134,8 +136,10 @@ Options
     :Default: false
 
     Also report :ref:`missing references <reference-missing-references>` —
-    keys referenced in Fluid/TCA/PHP/Configuration that do not exist in any
-    XLIFF source file of the same extension.
+    keys referenced in any scanned source (Fluid, TCA, PHP,
+    ``Configuration/``, TypoScript, FlexForms, JavaScript / JSON and
+    ``domain:key`` strings) that do not exist in any XLIFF source file of the
+    same extension.
 
 ..  confval:: --format, -f
 
@@ -201,8 +205,9 @@ Options
     :type: flag
     :Default: false
 
-    Write the current findings to the baseline file and exit ``0`` (ignores
-    ``--fail-on``). Re-run after intentionally accepting the remaining debt or
+    Write the current findings to the baseline file and exit ``0`` (does not
+    gate on ``--fail-on``, but an invalid ``--fail-on`` value is still
+    rejected). Re-run after intentionally accepting the remaining debt or
     to prune stale entries. Honours ``--include-missing``: missing references
     are only snapshotted when that flag (or ``--fail-on=missing``) is set.
 
@@ -212,8 +217,8 @@ Options
     :Default: ``<ext>/Configuration/TranslationValidator.baseline.json`` (or :confval:`orphans.baseline`)
 
     Override the baseline file path used by ``--baseline`` and
-    ``--generate-baseline``. Rejected in combination with ``--vendor`` or more
-    than one extension key: a single file cannot hold several extensions'
+    ``--generate-baseline``. Rejected when more than one extension is scanned
+    (several extension keys, or a ``--vendor`` that matches several): a single file cannot hold several extensions'
     baselines, and ``--generate-baseline`` would overwrite it once per
     extension, leaving only the last one's findings. Rely on the per-extension
     default in that case.
@@ -275,6 +280,33 @@ key lives:
 
      [WARNING] Found 5 orphan key(s) across 2 XLIFF file(s) — 12 defined, 7 referenced.
 
+A clean run ends with ``Clean (12 defined, 7 referenced).``
+
+An orphan that is possibly still in use carries a hint line. The summary then
+adds how many of the reported keys carry one:
+
+..  code-block:: text
+
+    Resources/Private/Language/locallang.xlf (2 orphans)
+        - orphan.history.record.set
+          ↳ possibly referenced dynamically: Classes/Utility/DiffUtility.php:28 (suggested suppression: orphan.history.record.*)
+        - event.message.ok
+          ↳ possibly unused: the key also appears as a string literal at Classes/Demo.php:12
+
+     [WARNING] Found 2 orphan key(s) across 1 XLIFF file(s) — 12 defined, 7 referenced.
+
+    1 of them only appear as a string literal or dynamic key (possibly unused, listed with a hint). The other 1 have no trace.
+
+With ``--include-missing``, :ref:`missing references <reference-missing-references>`
+follow, grouped by the source file that contains them:
+
+..  code-block:: text
+
+    Resources/Private/Templates/Demo.html (1 missing reference)
+        - line 13: referenced.fluid.subtitle
+
+     [WARNING] Found 1 missing reference(s) across 1 occurrence(s) in 1 source file(s).
+
 
 ..  _usage-orphans-baseline:
 
@@ -317,7 +349,10 @@ unrelated edits do not invalidate baselined entries.
 
 When a baselined finding is later fixed, its entry becomes **stale**. The CLI
 output reports the stale count (it never fails the build) — re-run
-``--generate-baseline`` to prune them.
+``--generate-baseline`` to prune them. A baseline that was generated with
+``--include-missing`` and is applied without it reports all its missing
+references as stale, because that run does not collect any. Use the same flags
+for both.
 
 Adding a new scanner moves keys from *orphan* to *used*, so a baseline can only
 gain stale entries to prune. A scanner can also surface new references to keys
@@ -328,13 +363,17 @@ baseline does not cover.
 Exit codes
 ==========
 
-**0** — clean run, findings without a matching ``--fail-on`` flag, or a
-successful ``--generate-baseline`` run.
+**0** — clean run, findings without a matching ``--fail-on`` flag, a
+successful ``--generate-baseline`` run, or ``--vendor`` matching no extension
+(with a warning).
 
 **1** — any of the following:
 
 *   ``--fail-on`` includes ``orphan`` and at least one orphan without any trace was found
 *   ``--fail-on`` includes ``orphan-uncertain`` and at least one possibly unused orphan was found
 *   ``--fail-on`` includes ``missing`` and at least one missing reference was found
-*   ``--baseline`` was used without an existing baseline file
+*   ``--baseline`` was used without an existing baseline file, or the file is
+    not valid JSON
+*   the baseline file could not be written, or ``orphans.baseline`` points
+    outside the extension
 *   an unknown extension / invalid argument was passed

@@ -31,6 +31,20 @@ the service with ``typo3_translation_validator.scanner``. The automatic tagging
 via ``_instanceof`` in this extension's ``Services.yaml`` only applies to its own
 services, so a third-party extension adds the tag itself.
 
+Dynamic key candidates
+======================
+
+A key assembled at runtime (``'status_' . $status``,
+``<f:translate key="type.{type}" />``) cannot be checked as a reference. When
+its static part is known, the scanner reports that prefix as a **dynamic
+candidate** with file and line. An orphan whose key starts with such a prefix
+is annotated with the construction site and a suppression pattern, and counts
+as *possibly unused* (see :ref:`reference-limitations`).
+
+PhpScanner, TcaScanner, ConfigurationScanner (PHP and YAML) and FluidScanner
+report candidates. TypoScriptScanner, FlexFormScanner, JsScanner and
+DomainReferenceScanner do not.
+
 
 ..  _tca-scanner:
 
@@ -48,7 +62,8 @@ TcaScanner
               (``$ll = 'LLL:EXT:my_ext/.../locallang_db.xlf:'; $ll . 'field.label'``)
             - the pervasive ``'LLL:EXT:' . self::EXT_KEY . '/…:key'`` idiom —
               the class constant in the extension-key slot (directly after the
-              ``LLL:EXT:`` prefix) cannot be evaluated statically, so the scanned
+              ``LLL:EXT:`` prefix) is looked up in the class-constant index of
+              the extension. Only when it cannot be resolved, the scanned
               extension's own key is substituted there.
 
 :Ignored:   ``//``, ``#``, ``/* */`` comments; variable interpolation
@@ -66,7 +81,7 @@ TcaScanner
         'label' => $ll . 'field.label',
     ];
 
-    // Detected: 'LLL:EXT:' . CONST . '/…:key' — the extension key fills the constant slot
+    // Detected: 'LLL:EXT:' . CONST . '/…:key' — the constant is resolved, the extension key is the fallback
     'label' => 'LLL:EXT:' . Configuration::EXT_KEY . '/Resources/Private/Language/locallang_db.xlf:field.label',
 
     // Skipped: dynamic key fragment
@@ -149,7 +164,7 @@ PhpScanner
 :Tech:      AST-based — recognises translation calls plus loose ``LLL:EXT:``
             literals and statically resolvable concatenations. Comments and
             docblocks are never matched.
-:Detected:  three patterns:
+:Detected:  four patterns:
 
             - ``LocalizationUtility::translate('key', 'extName')`` — short form
               (with ``use ...\\LocalizationUtility``) and fully-qualified
@@ -160,6 +175,11 @@ PhpScanner
               (``$GLOBALS['LANG']->sL(...)``, ``$this->getLanguageService()->sL(...)``,
               custom variable names). The argument must start with ``LLL:EXT:`` to be
               counted, since ``sL`` is occasionally used for plain text.
+            - **configured helper methods** — when ``translationHelperMethods``
+              is set (see :ref:`Configuration <configuration>`), calls such as
+              ``$this->translate('header.greeting')`` or
+              ``TranslateUtility::getLll('header.greeting')`` count as references
+              to the bare key in the extension's default ``locallang.xlf``.
             - **loose ``LLL:EXT:`` literals and concatenations** in plain code —
               array configs, flash-message definitions and registration arrays
               that are not ``translate()`` calls — including the
@@ -183,11 +203,11 @@ PhpScanner
     // Detected: loose literal / concat in a config array (not a translate() call)
     $flash = ['title' => 'LLL:EXT:' . Configuration::EXT_KEY . '/Resources/Private/Language/locallang_be.xlf:message.saved'];
 
-    // Skipped: dynamic key fragment
+    // Skipped as reference: dynamic key fragment (reported as dynamic candidate)
     return LocalizationUtility::translate('error.' . $code, 'my_ext');
 
-    // Skipped: dynamic concatenation
-    return LocalizationUtility::translate('error.' . $code, 'my_ext');
+    // Skipped: variable argument
+    return LocalizationUtility::translate($key, 'my_ext');
 
 
 ..  _configuration-scanner:
