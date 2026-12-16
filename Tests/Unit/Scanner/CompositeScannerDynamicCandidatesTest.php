@@ -14,7 +14,7 @@ declare(strict_types=1);
 namespace MoveElevator\Typo3TranslationValidator\Tests\Unit\Scanner;
 
 use MoveElevator\Typo3TranslationValidator\Result\{DynamicReferenceCandidate, ReferenceOccurrence, ScanFindings};
-use MoveElevator\Typo3TranslationValidator\Scanner\{CompositeScanner, DynamicCandidateProviderInterface, ScanFindingsProviderInterface, ScannerInterface};
+use MoveElevator\Typo3TranslationValidator\Scanner\{CompositeScanner, ScanFindingsProviderInterface, ScannerInterface};
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -76,23 +76,14 @@ final class CompositeScannerDynamicCandidatesTest extends TestCase
     /**
      * @param list<DynamicReferenceCandidate> $candidates
      */
-    private function stubProvider(array $candidates): ScannerInterface&DynamicCandidateProviderInterface
+    private function stubProvider(array $candidates): ScannerInterface&ScanFindingsProviderInterface
     {
-        $provider = $this->createMock(CombinedScannerFixture::class);
-        $provider->method('scan')->willReturn([]);
-        $provider->method('scanDynamicCandidates')->willReturn($candidates);
+        $provider = $this->createMock(FindingsProviderFixture::class);
+        $provider->method('scanWithCandidates')->willReturn(new ScanFindings([], $candidates));
 
         return $provider;
     }
 }
-
-/**
- * CombinedScannerFixture.
- *
- * @author Konrad Michalik <hej@konradmichalik.dev>
- * @license GPL-2.0-or-later
- */
-interface CombinedScannerFixture extends ScannerInterface, DynamicCandidateProviderInterface {}
 
 /**
  * FindingsProviderFixture.
