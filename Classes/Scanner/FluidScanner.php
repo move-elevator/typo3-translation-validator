@@ -14,7 +14,7 @@ declare(strict_types=1);
 namespace MoveElevator\Typo3TranslationValidator\Scanner;
 
 use MoveElevator\Typo3TranslationValidator\Resolver\{DomainResolver, ReferenceNormalizer};
-use MoveElevator\Typo3TranslationValidator\Result\{DynamicReferenceCandidate, ReferenceOccurrence};
+use MoveElevator\Typo3TranslationValidator\Result\{DynamicReferenceCandidate, ReferenceOccurrence, ScanFindings};
 use MoveElevator\Typo3TranslationValidator\Utility\StringUtility;
 
 use function in_array;
@@ -26,7 +26,7 @@ use function strlen;
  * @author Konrad Michalik <hej@konradmichalik.dev>
  * @license GPL-2.0-or-later
  */
-final class FluidScanner extends AbstractScanner implements DynamicCandidateProviderInterface
+final class FluidScanner extends AbstractScanner implements ScanFindingsProviderInterface
 {
     private const TEMPLATE_ROOT = 'Resources/Private';
     private const TEMPLATE_EXTENSIONS = ['html', 'xhtml'];
@@ -55,9 +55,15 @@ final class FluidScanner extends AbstractScanner implements DynamicCandidateProv
 
     public function scan(string $extensionKey, string $extensionPath): array
     {
+        return $this->scanWithCandidates($extensionKey, $extensionPath)->occurrences;
+    }
+
+    public function scanWithCandidates(string $extensionKey, string $extensionPath): ScanFindings
+    {
         $extensionRoot = $this->normalizeExtensionRoot($extensionPath);
 
         $occurrences = [];
+        $candidates = [];
         foreach ($this->readFiles($extensionRoot, self::TEMPLATE_ROOT, self::TEMPLATE_EXTENSIONS) as [$content, $relativePath]) {
             $stripped = $this->maskCommentsAndCdata($content);
             array_push(
@@ -65,16 +71,6 @@ final class FluidScanner extends AbstractScanner implements DynamicCandidateProv
                 ...$this->extractFromAttributeSyntax($stripped, $extensionKey, $extensionRoot, $relativePath),
                 ...$this->extractFromInlineSyntax($stripped, $extensionKey, $extensionRoot, $relativePath),
             );
-        }
-
-        return $occurrences;
-    }
-
-    public function scanDynamicCandidates(string $extensionKey, string $extensionPath): array
-    {
-        $candidates = [];
-        foreach ($this->readFiles($this->normalizeExtensionRoot($extensionPath), self::TEMPLATE_ROOT, self::TEMPLATE_EXTENSIONS) as [$content, $relativePath]) {
-            $stripped = $this->maskCommentsAndCdata($content);
             array_push(
                 $candidates,
                 ...$this->extractDynamicCandidatesFromAttributeSyntax($stripped, $relativePath),
@@ -82,7 +78,7 @@ final class FluidScanner extends AbstractScanner implements DynamicCandidateProv
             );
         }
 
-        return $candidates;
+        return new ScanFindings($occurrences, $candidates);
     }
 
     /**

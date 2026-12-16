@@ -52,7 +52,7 @@ final class FluidScannerDynamicCandidatesTest extends TestCase
 <f:translate key="comment.actions.{status}.title" />
 HTML);
 
-        $candidates = $this->scanner->scanDynamicCandidates('my_ext', $this->extPath);
+        $candidates = $this->scanner->scanWithCandidates('my_ext', $this->extPath)->dynamicCandidates;
 
         self::assertCount(1, $candidates);
         self::assertSame('comment.actions.', $candidates[0]->staticPrefix);
@@ -65,7 +65,7 @@ HTML);
 <p>{f:translate(key: 'comment.actions.{status}.title')}</p>
 HTML);
 
-        $candidates = $this->scanner->scanDynamicCandidates('my_ext', $this->extPath);
+        $candidates = $this->scanner->scanWithCandidates('my_ext', $this->extPath)->dynamicCandidates;
 
         self::assertCount(1, $candidates);
         self::assertSame('comment.actions.', $candidates[0]->staticPrefix);
@@ -77,7 +77,26 @@ HTML);
 <f:translate key="{dynamicKey}" />
 HTML);
 
-        self::assertSame([], $this->scanner->scanDynamicCandidates('my_ext', $this->extPath));
+        self::assertSame([], $this->scanner->scanWithCandidates('my_ext', $this->extPath)->dynamicCandidates);
+    }
+
+    public function testReportsReferencesAndCandidatesFromOneTemplatePass(): void
+    {
+        $this->writeTemplate('Templates/Both.html', <<<'HTML'
+<f:translate key="LLL:EXT:my_ext/Resources/Private/Language/locallang.xlf:static.key" />
+<f:translate key="comment.actions.{status}.title" />
+HTML);
+
+        $findings = $this->scanner->scanWithCandidates('my_ext', $this->extPath);
+
+        $plain = $this->scanner->scan('my_ext', $this->extPath);
+        self::assertSame(
+            array_map(static fn ($o) => [$o->key, $o->file, $o->line], $plain),
+            array_map(static fn ($o) => [$o->key, $o->file, $o->line], $findings->occurrences),
+        );
+        self::assertCount(1, $findings->occurrences);
+        self::assertSame('LLL:EXT:my_ext/Resources/Private/Language/locallang.xlf:static.key', $findings->occurrences[0]->key);
+        self::assertCount(1, $findings->dynamicCandidates);
     }
 
     private function writeTemplate(string $relativePath, string $content): void

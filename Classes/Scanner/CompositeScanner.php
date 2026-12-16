@@ -33,26 +33,22 @@ final readonly class CompositeScanner
     /**
      * Run every registered scanner against the extension and merge their findings.
      * A scanner that implements {@see ScanFindingsProviderInterface} gives references
-     * and dynamic candidates in one pass, any other one gets its candidates from
-     * {@see DynamicCandidateProviderInterface} when it implements that.
+     * and dynamic candidates in one pass, any other one only its references.
      */
     public function scanWithCandidates(string $extensionKey, string $extensionPath): ScanFindings
     {
         $occurrences = [];
         $candidates = [];
         foreach ($this->scanners as $scanner) {
-            if ($scanner instanceof ScanFindingsProviderInterface) {
-                $findings = $scanner->scanWithCandidates($extensionKey, $extensionPath);
-                array_push($occurrences, ...$findings->occurrences);
-                array_push($candidates, ...$findings->dynamicCandidates);
+            if (!$scanner instanceof ScanFindingsProviderInterface) {
+                array_push($occurrences, ...$scanner->scan($extensionKey, $extensionPath));
 
                 continue;
             }
 
-            array_push($occurrences, ...$scanner->scan($extensionKey, $extensionPath));
-            if ($scanner instanceof DynamicCandidateProviderInterface) {
-                array_push($candidates, ...$scanner->scanDynamicCandidates($extensionKey, $extensionPath));
-            }
+            $findings = $scanner->scanWithCandidates($extensionKey, $extensionPath);
+            array_push($occurrences, ...$findings->occurrences);
+            array_push($candidates, ...$findings->dynamicCandidates);
         }
 
         return new ScanFindings($occurrences, $candidates);
