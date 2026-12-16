@@ -6,7 +6,6 @@ includes:
 	- %rootDir%/../../konradmichalik/phpstan-typo3-dead-code/rules.neon
 	# ttt comes from the root project, its rule flags direct changes of global state in tests
 	- ../../vendor/konradmichalik/ttt/extension.neon
-	- phpstan-baseline.neon
 
 parameters:
 	level: 8
