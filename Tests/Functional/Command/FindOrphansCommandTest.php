@@ -13,9 +13,11 @@ declare(strict_types=1);
 
 namespace MoveElevator\Typo3TranslationValidator\Tests\Functional\Command;
 
+use DateTimeImmutable;
 use MoveElevator\Typo3TranslationValidator\Command\FindOrphansCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Tester\CommandTester;
+use TYPO3\CMS\Core\Context\{Context, DateTimeAspect};
 use TYPO3\TestingFramework\Core\Functional\FunctionalTestCase;
 
 /**
@@ -147,6 +149,20 @@ final class FindOrphansCommandTest extends FunctionalTestCase
             'LLL:EXT:translation_test/Resources/Private/Language/locallang_orphans.xlf:orphan.legacy.title',
             $data['orphans'],
         );
+    }
+
+    public function testGenerateBaselineStampsDateFromDateAspect(): void
+    {
+        $this->get(Context::class)->setAspect('date', new DateTimeAspect(new DateTimeImmutable('2026-03-04 12:00:00')));
+
+        $this->commandTester->execute([
+            'extensions' => ['translation_test'],
+            '--generate-baseline' => true,
+            '--baseline-file' => $this->baselineFile,
+        ]);
+
+        $data = json_decode((string) file_get_contents($this->baselineFile), true, flags: \JSON_THROW_ON_ERROR);
+        self::assertSame('2026-03-04', $data['generatedAt']);
     }
 
     public function testBaselineSuppressesKnownOrphansSoFailOnPasses(): void

@@ -19,7 +19,6 @@ use MoveElevator\ComposerTranslationValidator\Service\ValidationOrchestrationSer
 use MoveElevator\ComposerTranslationValidator\Validator\ValidatorInterface;
 use MoveElevator\Typo3TranslationValidator\Exception\ExtensionNotFoundException;
 use MoveElevator\Typo3TranslationValidator\Service\{ConfigBridge, ExtensionTargetSelector};
-use Psr\Log\LoggerInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\{InputArgument, InputInterface, InputOption};
@@ -137,7 +136,7 @@ final class ValidateCommand extends Command
         InputInterface $input,
         OutputInterface $output,
         SymfonyStyle $io,
-        LoggerInterface $logger,
+        ConsoleLogger $logger,
         ValidationOrchestrationService $orchestrator,
         FormatType $format,
         bool $strict,

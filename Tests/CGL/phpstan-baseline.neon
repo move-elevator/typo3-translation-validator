@@ -1,26 +1,10 @@
 parameters:
 	ignoreErrors:
-		# The baseline file is stamped with the wall-clock date of the CLI run. The TYPO3 date
-		# aspect would only add a Context dependency to the command for the same value.
-		-
-			message: '#^Calling date\(\) is forbidden, Pass a timestamp from the date aspect\: \$context\-\>getPropertyFromAspect\(''date'', ''timestamp''\)\.$#'
-			identifier: disallowed.function
-			count: 1
-			path: ../../Classes/Command/FindOrphansCommand.php
-
 		-
 			message: '#^Class cognitive complexity is 42, keep it under 40$#'
 			identifier: complexity.classLike
 			count: 1
 			path: ../../Classes/Command/FindOrphansCommand.php
-
-		# typePerfect rule wants the concrete logger type. We keep the LoggerInterface
-		# parameter for DI flexibility and testability.
-		-
-			message: '#^Parameter 5 should use "Symfony\\Component\\Console\\Logger\\ConsoleLogger" type as the only type passed to this method$#'
-			identifier: typePerfect.narrowPrivateClassMethodParamType
-			count: 1
-			path: ../../Classes/Command/ValidateCommand.php
 
 		-
 			message: '#^Unused MoveElevator\\Typo3TranslationValidator\\Configuration\:\:EXT_KEY \(all usages excluded by tests excluder\)$#'
