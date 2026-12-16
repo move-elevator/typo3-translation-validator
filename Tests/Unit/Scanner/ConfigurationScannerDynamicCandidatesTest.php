@@ -51,7 +51,7 @@ $ll = 'LLL:EXT:my_ext/Resources/Private/Language/locallang.xlf:widgets.';
 return ['title' => $ll . $widgetName];
 PHP);
 
-        $candidates = $this->scanner->scanDynamicCandidates('my_ext', $this->extPath);
+        $candidates = $this->scanner->scanWithCandidates('my_ext', $this->extPath)->dynamicCandidates;
 
         self::assertCount(1, $candidates);
         self::assertSame('widgets.', $candidates[0]->staticPrefix);
@@ -65,11 +65,35 @@ widget:
   title: 'LLL:EXT:my_ext/Resources/Private/Language/locallang.xlf:widgets.status.'
 YAML);
 
-        $candidates = $this->scanner->scanDynamicCandidates('my_ext', $this->extPath);
+        $candidates = $this->scanner->scanWithCandidates('my_ext', $this->extPath)->dynamicCandidates;
 
         self::assertCount(1, $candidates);
         self::assertSame('widgets.status.', $candidates[0]->staticPrefix);
         self::assertSame('Configuration/Backend/Widgets.yaml', $candidates[0]->file);
+    }
+
+    public function testReportsReferencesAndDynamicPrefixesOfConfiguredHelpersFromOneFile(): void
+    {
+        $this->writeFile('Configuration/TranslationValidator.yaml', "orphans:\n  translationHelperMethods:\n    - getLll\n");
+        $this->writeFile('Configuration/Services.php', <<<'PHP'
+<?php
+final class Registry {
+    public function register(string $kind): array {
+        return [
+            'static' => TranslateUtility::getLll('widgets.title'),
+            'dynamic' => TranslateUtility::getLll('widgets.' . $kind),
+        ];
+    }
+}
+PHP);
+
+        $findings = $this->scanner->scanWithCandidates('my_ext', $this->extPath);
+
+        self::assertCount(1, $findings->occurrences);
+        self::assertSame('LLL:EXT:my_ext/Resources/Private/Language/locallang.xlf:widgets.title', $findings->occurrences[0]->key);
+        self::assertCount(1, $findings->dynamicCandidates);
+        self::assertSame('widgets.', $findings->dynamicCandidates[0]->staticPrefix);
+        self::assertSame('Configuration/Services.php', $findings->dynamicCandidates[0]->file);
     }
 
     private function writeFile(string $relativePath, string $content): void

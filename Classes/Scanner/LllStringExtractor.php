@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace MoveElevator\Typo3TranslationValidator\Scanner;
 
+use MoveElevator\Typo3TranslationValidator\Result\{DynamicReferenceCandidate, ReferenceOccurrence, ScanFindings};
 use MoveElevator\Typo3TranslationValidator\Utility\StringUtility;
 use PhpParser\{Error, NodeTraverser, ParserFactory};
 
@@ -48,23 +49,26 @@ final class LllStringExtractor
      *     $ll = 'LLL:EXT:my_ext/.../locallang_db.xlf:';
      *     'title' => $ll . 'tx_demo';
      *
-     * Returns the resolved literal `LLL:EXT:my_ext/.../locallang_db.xlf:tx_demo`
-     * with the line number of the concat expression (not the assignment).
+     * The occurrences hold the resolved literal
+     * `LLL:EXT:my_ext/.../locallang_db.xlf:tx_demo` with the line number of the
+     * concat expression (not the assignment). The dynamic candidates hold the key
+     * prefixes a runtime value completes, see {@see dynamicPrefixesOf()}:
+     * `'history.record.' . $actiontype`, `'…xlf:status_' . $status` or
+     * `sprintf('…xlf:kind.%s', $kind)`. Whole-file references (no key at all) are
+     * not dynamic prefixes. One parse gives both.
      *
-     * Falls back to a quiet empty iterable for unparseable PHP.
-     *
-     * @return iterable<array{0: string, 1: int}>
+     * Falls back to empty findings for unparseable PHP.
      */
-    public static function extractFromPhpResolvingConcats(string $content, ?string $extensionKey = null, ?ClassConstantIndex $constants = null): iterable
+    public static function extractFromPhp(string $content, string $relativePath, ?string $extensionKey = null, ?ClassConstantIndex $constants = null): ScanFindings
     {
         try {
             $ast = (new ParserFactory())->createForHostVersion()->parse($content);
         } catch (Error) {
-            return;
+            return new ScanFindings([], []);
         }
 
         if (null === $ast) {
-            return;
+            return new ScanFindings([], []);
         }
 
         $visitor = new LllConcatVisitor($extensionKey, $constants);
@@ -72,7 +76,16 @@ final class LllStringExtractor
         $traverser->addVisitor($visitor);
         $traverser->traverse($ast);
 
-        yield from self::filterLllCandidates($visitor->getCandidates());
+        $occurrences = [];
+        foreach (self::filterLllCandidates($visitor->getCandidates()) as [$key, $line]) {
+            $occurrences[] = new ReferenceOccurrence($key, $relativePath, $line);
+        }
+        $candidates = [];
+        foreach (self::dynamicPrefixesOf($visitor) as [$prefix, $line]) {
+            $candidates[] = new DynamicReferenceCandidate($prefix, $relativePath, $line);
+        }
+
+        return new ScanFindings($occurrences, $candidates);
     }
 
     /**
@@ -95,35 +108,6 @@ final class LllStringExtractor
                 yield [$reference, $line];
             }
         }
-    }
-
-    /**
-     * Like {@see extractFromPhpResolvingConcats()} but yields the key prefixes
-     * a runtime value completes instead, see {@see dynamicPrefixesOf()}:
-     * `'history.record.' . $actiontype`, `'…xlf:status_' . $status` or
-     * `sprintf('…xlf:kind.%s', $kind)`. Whole-file references (no key at all)
-     * are not dynamic prefixes and are not yielded.
-     *
-     * @return iterable<array{0: string, 1: int}>
-     */
-    public static function extractDynamicPrefixesFromPhpResolvingConcats(string $content, ?string $extensionKey = null, ?ClassConstantIndex $constants = null): iterable
-    {
-        try {
-            $ast = (new ParserFactory())->createForHostVersion()->parse($content);
-        } catch (Error) {
-            return;
-        }
-
-        if (null === $ast) {
-            return;
-        }
-
-        $visitor = new LllConcatVisitor($extensionKey, $constants);
-        $traverser = new NodeTraverser();
-        $traverser->addVisitor($visitor);
-        $traverser->traverse($ast);
-
-        yield from self::dynamicPrefixesOf($visitor);
     }
 
     /**
@@ -178,7 +162,7 @@ final class LllStringExtractor
     /**
      * Like {@see extractFromYaml()} but yields the key prefixes a runtime value
      * completes (dangling `.`, text before a `%` placeholder) — see
-     * {@see extractDynamicPrefixesFromPhpResolvingConcats()}.
+     * {@see extractFromPhp()}.
      *
      * @return iterable<array{0: string, 1: int}>
      */

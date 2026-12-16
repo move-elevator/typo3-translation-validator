@@ -54,7 +54,7 @@ return [
 ];
 PHP);
 
-        $candidates = $this->scanner->scanDynamicCandidates('my_ext', $this->extPath);
+        $candidates = $this->scanner->scanWithCandidates('my_ext', $this->extPath)->dynamicCandidates;
 
         self::assertCount(1, $candidates);
         self::assertSame('value_type.', $candidates[0]->staticPrefix);

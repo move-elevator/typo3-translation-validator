@@ -13,8 +13,7 @@ declare(strict_types=1);
 
 namespace MoveElevator\Typo3TranslationValidator\Scanner;
 
-use MoveElevator\Typo3TranslationValidator\Result\{DynamicReferenceCandidate, ReferenceOccurrence};
-use MoveElevator\Typo3TranslationValidator\Utility\SourceFile;
+use MoveElevator\Typo3TranslationValidator\Result\ScanFindings;
 
 /**
  * TcaScanner.
@@ -22,7 +21,7 @@ use MoveElevator\Typo3TranslationValidator\Utility\SourceFile;
  * @author Konrad Michalik <hej@konradmichalik.dev>
  * @license GPL-2.0-or-later
  */
-final class TcaScanner extends AbstractScanner implements DynamicCandidateProviderInterface
+final class TcaScanner extends AbstractScanner implements ScanFindingsProviderInterface
 {
     private const TCA_RELATIVE_PATH = 'Configuration/TCA';
 
@@ -32,36 +31,22 @@ final class TcaScanner extends AbstractScanner implements DynamicCandidateProvid
 
     public function scan(string $extensionKey, string $extensionPath): array
     {
-        $extensionRoot = $this->normalizeExtensionRoot($extensionPath);
-        $constants = $this->constantIndexFactory->forExtension($extensionPath);
-
-        $occurrences = [];
-        foreach ($this->findFiles($extensionRoot.'/'.self::TCA_RELATIVE_PATH, ['php']) as $file) {
-            $content = SourceFile::read($file->getRealPath());
-            if (null === $content) {
-                continue;
-            }
-            $relativePath = $this->relativePath($extensionRoot, $file->getRealPath());
-            foreach (LllStringExtractor::extractFromPhpResolvingConcats($content, $extensionKey, $constants) as [$key, $line]) {
-                $occurrences[] = new ReferenceOccurrence($key, $relativePath, $line);
-            }
-        }
-
-        return $occurrences;
+        return $this->scanWithCandidates($extensionKey, $extensionPath)->occurrences;
     }
 
-    public function scanDynamicCandidates(string $extensionKey, string $extensionPath): array
+    public function scanWithCandidates(string $extensionKey, string $extensionPath): ScanFindings
     {
         $extensionRoot = $this->normalizeExtensionRoot($extensionPath);
         $constants = $this->constantIndexFactory->forExtension($extensionPath);
 
+        $occurrences = [];
         $candidates = [];
         foreach ($this->readFiles($extensionRoot, self::TCA_RELATIVE_PATH, ['php']) as [$content, $relativePath]) {
-            foreach (LllStringExtractor::extractDynamicPrefixesFromPhpResolvingConcats($content, $extensionKey, $constants) as [$prefix, $line]) {
-                $candidates[] = new DynamicReferenceCandidate($prefix, $relativePath, $line);
-            }
+            $findings = LllStringExtractor::extractFromPhp($content, $relativePath, $extensionKey, $constants);
+            array_push($occurrences, ...$findings->occurrences);
+            array_push($candidates, ...$findings->dynamicCandidates);
         }
 
-        return $candidates;
+        return new ScanFindings($occurrences, $candidates);
     }
 }
